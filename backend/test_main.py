@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi.testclient import TestClient
 from backend import main
 
@@ -40,3 +42,18 @@ def test_chat_rejects_invalid_rag_response(monkeypatch):
     monkeypatch.setattr(main, "responder", lambda question: {"resposta": None, "fontes": []})
     response = client.post("/chat", json={"question": "Qual o risco de acidentes?"})
     assert response.status_code == 502
+
+
+def test_lifespan_defers_rag_loading_by_default(monkeypatch):
+    monkeypatch.delenv("RAG_PRELOAD", raising=False)
+    monkeypatch.setattr(
+        main,
+        "_get_pipeline",
+        lambda: (_ for _ in ()).throw(AssertionError("RAG must not preload")),
+    )
+
+    async def run_lifespan():
+        async with main.lifespan(main.app):
+            pass
+
+    asyncio.run(run_lifespan())

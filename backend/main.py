@@ -61,7 +61,7 @@ class HealthResponse(BaseModel):
 # ---------------------------------------------------------------------------
 @asynccontextmanager  # <-- ADICIONADO AQUI
 async def lifespan(app: FastAPI):
-    if os.getenv("RAG_PRELOAD", "true").lower() in {"1", "true", "yes"}:
+    if os.getenv("RAG_PRELOAD", "false").lower() in {"1", "true", "yes"}:
         logger.info("⏳ INICIANDO CARREGAMENTO DA IA. POR FAVOR, AGUARDE...")
         _get_pipeline()
         logger.info("✅ MODELO CARREGADO! PRONTO PARA PERGUNTAS.")
