@@ -109,9 +109,11 @@ Crie um arquivo `.env` na raiz do projeto com a chave da API do GroqCloud:
 ```env
 GROQ_API_KEY=sua_chave_aqui
 GROQ_MODEL=openai/gpt-oss-120b
+GROQ_TIMEOUT_SECONDS=30
 ```
 
 > A chave pode ser obtida em <https://console.groq.com/keys>. Não versione o arquivo `.env`.
+> `GROQ_TIMEOUT_SECONDS` define o tempo máximo total de cada consulta ao modelo, incluindo tentativas após limite de requisições.
 
 ## 5. Construir o cache do RAG (obrigatório na primeira execução)
 

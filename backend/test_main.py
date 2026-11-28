@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
-from main import app
+from backend import main
 
-client = TestClient(app)
+client = TestClient(main.app)
 
 def test_health_check():
     """Garante que a API está online e respondendo."""
@@ -14,11 +14,29 @@ def test_chat_empty_question():
     response = client.post("/chat", json={"question": ""})
     assert response.status_code == 422
 
-def test_chat_valid_question():
-    """Garante que o chat responde corretamente a uma pergunta válida (Status 200)."""
+def test_chat_valid_question(monkeypatch):
+    """Garante que a API serializa corretamente a resposta do componente RAG."""
+    monkeypatch.setattr(
+        main,
+        "responder",
+        lambda question: {"resposta": "Resposta de teste.", "fontes": ["fonte.txt"]},
+    )
     response = client.post("/chat", json={"question": "Quantos acidentes ocorreram na BR-101?"})
     assert response.status_code == 200
-    data = response.json()
-    assert "answer" in data
-    assert "sources" in data
-    assert type(data["sources"]) == list
+    assert response.json() == {"answer": "Resposta de teste.", "sources": ["fonte.txt"]}
+
+
+def test_chat_llm_timeout(monkeypatch):
+    def timeout(question):
+        raise main.LLMTimeoutError("Tempo limite excedido.")
+
+    monkeypatch.setattr(main, "responder", timeout)
+    response = client.post("/chat", json={"question": "Qual o risco de acidentes?"})
+    assert response.status_code == 504
+    assert response.json()["detail"] == "Tempo limite excedido."
+
+
+def test_chat_rejects_invalid_rag_response(monkeypatch):
+    monkeypatch.setattr(main, "responder", lambda question: {"resposta": None, "fontes": []})
+    response = client.post("/chat", json={"question": "Qual o risco de acidentes?"})
+    assert response.status_code == 502

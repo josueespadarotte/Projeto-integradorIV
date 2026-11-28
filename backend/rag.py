@@ -7,7 +7,7 @@ import unicodedata
 import threading  
 from pathlib import Path
 from typing import Any
-from llm import generate_response
+from .llm import generate_response
 import faiss
 import pandas as pd
 from langchain_text_splitters import RecursiveCharacterTextSplitter
