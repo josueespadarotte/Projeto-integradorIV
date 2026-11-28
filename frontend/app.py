@@ -652,6 +652,20 @@ def agora() -> str:
     return datetime.now().strftime("%H:%M")
 
 
+def backend_url() -> str:
+    configured_url = os.getenv("BACKEND_URL", "").strip().rstrip("/")
+    if not configured_url:
+        if os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL"):
+            raise RuntimeError(
+                "BACKEND_URL não está configurada. Defina-a no serviço do dashboard "
+                "com a URL pública do serviço projeto-integrador-api no Render."
+            )
+        return "http://localhost:8000"
+    if "://" not in configured_url:
+        return f"https://{configured_url}"
+    return configured_url
+
+
 def registrar_pergunta(pergunta: str):
     """Adiciona a pergunta ao histórico e marca que há uma resposta pendente."""
     st.session_state.historico.append(
@@ -664,11 +678,8 @@ def responder_pendente():
     """Consulta o backend para a última pergunta e salva a resposta (ou o erro)."""
     pergunta = st.session_state.historico[-1]["content"]
     try:
-        backend_url = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
-        if "://" not in backend_url:
-            backend_url = f"https://{backend_url}"
         resp = requests.post(
-            f"{backend_url}/chat",
+            f"{backend_url()}/chat",
             json={"question": pergunta},
             timeout=120,
         )
@@ -678,8 +689,17 @@ def responder_pendente():
         fontes = data.get("sources", [])
     except requests.exceptions.ConnectionError:
         conteudo = (
-            "**Backend offline.** Inicie com:\n\n"
-            "`python -m uvicorn backend.main:app --port 8000`"
+            "**Não foi possível conectar à API.** Verifique se o serviço "
+            "`projeto-integrador-api` está ativo no Render e se `BACKEND_URL`, "
+            "nas variáveis do serviço do dashboard, aponta para a URL pública "
+            "da API (por exemplo, `https://projeto-integrador-api.onrender.com`)."
+        )
+        fontes = []
+    except requests.exceptions.Timeout:
+        conteudo = (
+            "**A API demorou demais para responder.** No plano gratuito, o serviço "
+            "pode estar iniciando após ficar inativo; tente novamente em alguns "
+            "instantes. Se persistir, verifique os logs do serviço da API."
         )
         fontes = []
     except Exception as e:
