@@ -61,9 +61,12 @@ class HealthResponse(BaseModel):
 # ---------------------------------------------------------------------------
 @asynccontextmanager  # <-- ADICIONADO AQUI
 async def lifespan(app: FastAPI):
-    logger.info("⏳ INICIANDO CARREGAMENTO DA IA. POR FAVOR, AGUARDE...")
-    _get_pipeline()  # Força o RAG a carregar tudo AGORA
-    logger.info("✅ MODELO CARREGADO! PRONTO PARA PERGUNTAS.")
+    if os.getenv("RAG_PRELOAD", "true").lower() in {"1", "true", "yes"}:
+        logger.info("⏳ INICIANDO CARREGAMENTO DA IA. POR FAVOR, AGUARDE...")
+        _get_pipeline()
+        logger.info("✅ MODELO CARREGADO! PRONTO PARA PERGUNTAS.")
+    else:
+        logger.info("Carregamento do RAG adiado até a primeira consulta.")
     yield
 
 
@@ -78,9 +81,22 @@ app = FastAPI(
     lifespan=lifespan  # <-- ADICIONADO AQUI
 )
 
+def _normalize_origin(origin: str) -> str:
+    origin = origin.strip().rstrip("/")
+    if origin == "*" or "://" in origin:
+        return origin
+    return f"https://{origin}"
+
+
+cors_origins = [
+    _normalize_origin(origin)
+    for origin in os.getenv("CORS_ORIGINS", "*").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

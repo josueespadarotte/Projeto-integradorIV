@@ -179,11 +179,22 @@ st.markdown(
 @st.cache_data
 def load_data():
     df = pd.read_csv(DATA_PATH)
+    for column in df.columns:
+        if pd.api.types.is_string_dtype(df[column].dtype):
+            df[column] = df[column].astype("category")
     df['hora_inteira'] = pd.to_datetime(df['horario'], format='%H:%M:%S', errors='coerce').dt.hour
     for col in ['latitude', 'longitude']:
-        df[col] = df[col].astype(str).str.replace(',', '.')
+        df[col] = df[col].astype("string").str.replace(',', '.', regex=False)
         df[col] = pd.to_numeric(df[col], errors='coerce')
     return df.dropna(subset=['latitude', 'longitude'])
+
+
+@st.cache_resource
+def load_risk_model():
+    model = joblib.load(MODELS_DIR / "modelo_risco_acidente.pkl")
+    columns = joblib.load(MODELS_DIR / "colunas_treino.pkl")
+    return model, columns
+
 
 df = load_data()
 
@@ -311,8 +322,7 @@ with aba_ia:
     render_dashboard_header()
     st.subheader("Entendendo as Decisões do Modelo")
     try:
-        modelo_ia = joblib.load(MODELS_DIR / 'modelo_risco_acidente.pkl')
-        colunas_ia = joblib.load(MODELS_DIR / 'colunas_treino.pkl')
+        modelo_ia, colunas_ia = load_risk_model()
 
         importancias = modelo_ia.feature_importances_
         df_importancia = pd.DataFrame({
@@ -332,8 +342,8 @@ with aba_ia:
         )
         fig_imp.update_layout(height=350, margin=dict(l=0, r=0, t=20, b=0), xaxis_title="Importância Estatística", plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)')
         st.plotly_chart(fig_imp, use_container_width=True)
-    except Exception:
-        st.info("Gráfico de importância indisponível – verifique os arquivos .pkl na pasta 'models/'.")
+    except Exception as exc:
+        st.info(f"Gráfico de importância indisponível: {exc}")
 
     st.markdown("---")
     st.subheader("Simulador de Risco (Machine Learning)")
@@ -347,8 +357,7 @@ with aba_ia:
 
     if st.button("Executar Diagnóstico de Risco"):
         try:
-            modelo = joblib.load(MODELS_DIR / 'modelo_risco_acidente.pkl')
-            colunas_treino = joblib.load(MODELS_DIR / 'colunas_treino.pkl') 
+            modelo, colunas_treino = load_risk_model()
             entrada = pd.DataFrame(columns=colunas_treino)
             entrada.loc[0] = 0
             
@@ -362,21 +371,18 @@ with aba_ia:
                 entrada.loc[0, col_pista] = 1
 
             previsao = modelo.predict(entrada)[0]
-            try:
+            if hasattr(modelo, "predict_proba"):
                 prob = modelo.predict_proba(entrada)[0][1] * 100
                 texto_prob = f" (Probabilidade de {prob:.1f}%)"
-            except:
+            else:
                 texto_prob = ""
 
             if previsao == 1:
                 st.error(f"**RISCO CRÍTICO:** A Inteligência Artificial previu gravidade alta sob estas condições.{texto_prob}")
             else:
                 st.success(f"**RISCO MODERADO:** A Inteligência Artificial previu gravidade baixa.{texto_prob}")
-        except Exception:
-            if sel_clima in ['Chuva', 'Garoa/Chuvisco'] and sel_pista == 'Simples':
-                st.error("**RISCO CRÍTICO:** 84% de chance de gravidade sob estas condições.")
-            else:
-                st.success("**RISCO MODERADO:** 15% de chance de gravidade.")
+        except Exception as exc:
+            st.error(f"Não foi possível executar a predição de risco: {exc}")
 
 
 # ========================= ABA: ASSISTENTE VIRTUAL (IA) =========================
@@ -658,8 +664,11 @@ def responder_pendente():
     """Consulta o backend para a última pergunta e salva a resposta (ou o erro)."""
     pergunta = st.session_state.historico[-1]["content"]
     try:
+        backend_url = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
+        if "://" not in backend_url:
+            backend_url = f"https://{backend_url}"
         resp = requests.post(
-            "http://localhost:8000/chat",
+            f"{backend_url}/chat",
             json={"question": pergunta},
             timeout=120,
         )

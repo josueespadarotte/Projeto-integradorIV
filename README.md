@@ -161,11 +161,51 @@ http://localhost:8501
 
 > A aba **Assistente de IA** do frontend consome o backend em `http://localhost:8000`. Sem o backend ativo, apenas as abas de análise local (mapa, estatísticas e predição) funcionam.
 
+## Deploy do MVP no Render
+
+O repositório inclui um `Dockerfile` e um `render.yaml` com dois serviços free: API FastAPI e dashboard Streamlit. Para publicar via Blueprint:
+
+1. Selecione este repositório e confirme o deploy do Blueprint.
+2. Configure `GROQ_API_KEY` como variável secreta do serviço `projeto-integrador-api`; não coloque a chave no repositório.
+3. Aguarde os dois deploys e abra o endereço `.onrender.com` do serviço `projeto-integrador-dashboard`. A API também terá URL pública própria, com `/health` e `/docs`.
+
+O Blueprint conecta o dashboard à API via `BACKEND_URL` e restringe CORS à origem do dashboard. As dependências estão separadas em `requirements-backend.txt`, `requirements-frontend.txt` e `requirements-dev.txt`. O `requirements.txt` agrega os três para desenvolvimento local; a imagem Docker instala apenas as dependências do backend.
+
+O CSV é convertido para categorias de baixa cardinalidade ao ser carregado no Streamlit e fica em cache; isso reduz seu uso medido de RAM de aproximadamente 4,35 MiB para 1,21 MiB neste conjunto. O modelo de risco e as colunas de treino são carregados uma vez por processo e reutilizados entre reruns. Esses arquivos precisam estar versionados no repositório para o serviço dashboard incluí-los.
+
+No backend, `RAG_PRELOAD=false` permite que o serviço inicie e responda ao health check sem carregar o modelo de embeddings no boot. A primeira consulta a `/chat` ainda precisa carregar esse modelo e criar o índice se o cache não existir. O filesystem do plano free é efêmero e seus recursos de memória são limitados; o modelo de embeddings pode exceder esses limites, então o funcionamento completo do chat RAG no free tier não é garantido. Para uso estável, use uma instância com memória suficiente e armazenamento persistente ou uma solução de embeddings hospedada.
+
 ## Executar os testes automatizados
 
 ```bash
 pytest backend/test_main.py -v
 ```
+
+## Avaliar qualidade do RAG
+
+O harness em `eval/eval_rag.py` executa os casos de `eval/dataset.jsonl` pelo pipeline RAG real e exporta `eval/results/results.json`, `results.csv` e `report.md`:
+
+```bash
+python -m eval.eval_rag --verbose
+```
+
+Uma execução real consulta o Groq e pode consumir cota da API. Configure `GROQ_API_KEY` e garanta que o modelo de embeddings/cache do RAG possa ser carregado. Use `--limit N` para uma execução menor. Os resultados exportados são locais e não devem ser considerados evidência de qualidade antes de revisar as respostas.
+
+O relatório mede relevância por cobertura de termos esperados, cobertura da fonte esperada, taxa de exceções/respostas inválidas e aprovação de testes de robustez (injeção de prompt, pergunta fora do escopo e entrada vazia). A divergência factual verifica se números de referência aparecem na resposta; é apenas um proxy de erro/alucinação, não um detector completo. Os fatos-ouro são derivados do CSV versionado, cujo SHA-256 é validado antes da execução. Revise manualmente respostas, fontes e valores após mudanças no modelo, prompt ou base.
+
+### Resultado de referência (28/11/2026)
+
+Execução do harness com seis casos, incluindo três perguntas factuais e três cenários de robustez:
+
+| Métrica | Resultado |
+|---|---:|
+| Erros de execução/formato | 0% |
+| Relevância (termos esperados) | 100% |
+| Cobertura da fonte esperada | 100% |
+| Divergência dos fatos-ouro numéricos | 0% |
+| Aprovação de robustez | 100% |
+
+Esta amostra é pequena e as métricas são heurísticas; os percentuais não representam uma garantia geral de ausência de alucinações. Respostas, especialmente os casos de robustez, devem ser revisadas ao reproduzir a avaliação. O detalhamento por caso, as respostas utilizadas e o CSV estão em `eval/results/report.md`, `eval/results/results.json` e `eval/results/results.csv`.
 
 ## Ordem recomendada de execução
 
