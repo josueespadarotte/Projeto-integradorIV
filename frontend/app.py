@@ -10,7 +10,6 @@ import requests
 from datetime import datetime
 import time
 import re
-import streamlit.components.v1 as components
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = BASE_DIR / "data" / "prf_es_clean.csv"
@@ -265,7 +264,7 @@ with aba_mapa:
     render_dashboard_header()
     st.subheader("Concentração Geográfica de Acidentes")
     mapa_data = df_f[['latitude', 'longitude']].rename(columns={'latitude': 'lat', 'longitude': 'lon'})
-    st.map(mapa_data, zoom=7, height=450, use_container_width=True)
+    st.map(mapa_data, zoom=7, height=450, width="stretch")
 
 with aba_estatisticas:
     render_dashboard_header()
@@ -278,7 +277,7 @@ with aba_estatisticas:
             color_discrete_sequence=['#2C74B3'], text_auto=True
         )
         fig_causa.update_layout(yaxis={'categoryorder': 'total ascending'}, height=300, margin=dict(l=0, r=0, t=10, b=0), plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)')
-        st.plotly_chart(fig_causa, use_container_width=True)
+        st.plotly_chart(fig_causa, width="stretch")
 
     with col_b:
         st.markdown("<div class='chart-title'><i class='fas fa-road'></i> Acidentes por Tipo de Pista e Gravidade</div>", unsafe_allow_html=True)
@@ -287,7 +286,7 @@ with aba_estatisticas:
             barmode='group', color_discrete_sequence=px.colors.qualitative.Pastel
         )
         fig_pista.update_layout(height=300, margin=dict(l=0, r=0, t=10, b=0), plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)')
-        st.plotly_chart(fig_pista, use_container_width=True)
+        st.plotly_chart(fig_pista, width="stretch")
 
     st.markdown("---")
     st.markdown("<div class='chart-title'><i class='fas fa-cloud-rain'></i> Análise de Risco: A influência do clima em acidentes fatais</div>", unsafe_allow_html=True)
@@ -312,11 +311,11 @@ with aba_estatisticas:
     )
     fig_clima.update_yaxes(title_text="Volume de Acidentes", secondary_y=False)
     fig_clima.update_yaxes(title_text="Vítimas Fatais", secondary_y=True)
-    st.plotly_chart(fig_clima, use_container_width=True)
+    st.plotly_chart(fig_clima, width="stretch")
 
     # O Expander agora fica APENAS nesta aba
     with st.expander("Visualizar Base de Dados Filtrada"):
-        st.dataframe(df_f, use_container_width=True)
+        st.dataframe(df_f, width="stretch")
 
 with aba_ia:
     render_dashboard_header()
@@ -341,7 +340,7 @@ with aba_ia:
             color='Impacto no Modelo', color_continuous_scale='Reds'
         )
         fig_imp.update_layout(height=350, margin=dict(l=0, r=0, t=20, b=0), xaxis_title="Importância Estatística", plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)')
-        st.plotly_chart(fig_imp, use_container_width=True)
+        st.plotly_chart(fig_imp, width="stretch")
     except Exception as exc:
         st.info(f"Gráfico de importância indisponível: {exc}")
 
@@ -820,7 +819,7 @@ with aba_chat:
             icon=":material/download:",
             key="exportar_chat",
             disabled=not st.session_state.historico,
-            use_container_width=True,
+            width="stretch",
         )
     with tb_nova:
         st.button(
@@ -829,7 +828,7 @@ with aba_chat:
             icon=":material/add:",
             on_click=nova_conversa,
             disabled=not st.session_state.historico,
-            use_container_width=True,
+            width="stretch",
         )
 
     # ----- Tela inicial (sem mensagens) ou conversa -----
@@ -854,7 +853,7 @@ with aba_chat:
                         key=f"sug_{i}",
                         icon=s["icone"],
                         help=s["pergunta"],
-                        use_container_width=True,
+                        width="stretch",
                         on_click=registrar_pergunta,
                         args=(s["pergunta"],),
                     )
@@ -865,7 +864,7 @@ with aba_chat:
         with area_chat:
             # Rolagem automática para a última mensagem.
             # O comentário com número único força o navegador a rodar o script a cada execução.
-            components.html(
+            st.html(
                 f"""
                 <!-- {time.time_ns()} -->
                 <script>
@@ -902,7 +901,8 @@ with aba_chat:
                 }})();
                 </script>
                 """,
-                height=0,
+                width="stretch",
+                unsafe_allow_javascript=True,
             )
 
             total = len(st.session_state.historico)
