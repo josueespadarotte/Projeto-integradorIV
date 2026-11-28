@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: projeto-integrador-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_TIMEOUT_SECONDS
+        value: "30"
+      - key: RAG_PRELOAD
+        value: "false"
+      - key: CORS_ORIGINS
+        fromService:
+          type: web
+          name: projeto-integrador-dashboard
+          property: host
+  - type: web
+    name: projeto-integrador-dashboard
+    runtime: python
+    plan: free
+    buildCommand: python -m pip install -r requirements-frontend.txt
+    startCommand: python -m streamlit run frontend/app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true
+    envVars:
+      - key: BACKEND_URL
+        fromService:
+          type: web
+          name: projeto-integrador-api
+          property: host
