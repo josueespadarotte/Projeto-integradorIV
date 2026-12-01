@@ -1046,4 +1046,4 @@ with aba_chat:
         responder_pendente()
         st.rerun()
 
-st.markdown("<div style='text-align: center; opacity: 0.6; margin-top: 2rem; margin-bottom: 8rem; font-size: 0.8rem;'>Dashboard v3.0 - Projeto Integrador III | Dados Abertos PRF</div>", unsafe_allow_html=True)
+st.markdown("<div style='text-align: center; opacity: 0.6; margin-top: 2rem; margin-bottom: 8rem; font-size: 0.8rem;'>Dashboard v3.0 - Projeto Integrador IV | Dados Abertos PRF</div>", unsafe_allow_html=True)

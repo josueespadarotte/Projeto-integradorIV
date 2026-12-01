@@ -1,6 +1,6 @@
-# Projeto Integrador IV --- Assistente de IA para Segurança Rodoviária
+# Projeto Integrador IV — Assistente de IA para Segurança Rodoviária
 
-O **Assistente de IA para Segurança Rodoviária** é um projeto acadêmico desenvolvido no curso de Sistemas de Informação da FAESA. A proposta é evoluir um painel de análise de acidentes rodoviários para uma aplicação que combine visualização de dados, análise estatística e inteligência artificial generativa, facilitando a consulta de informações relacionadas à segurança nas rodovias do ES.
+O **Assistente de IA para Segurança Rodoviária** é um projeto acadêmico desenvolvido no curso de Sistemas de Informação da FAESA. A proposta é evoluir um painel de análise de acidentes rodoviários para uma aplicação que combine visualização de dados, análise estatística, aprendizado de máquina e inteligência artificial generativa, facilitando a consulta de informações relacionadas à segurança nas rodovias federais do Espírito Santo (PRF-ES) e às normas do Código de Trânsito Brasileiro (CTB).
 
 A solução tem como foco apoiar gestores, analistas e profissionais envolvidos na segurança viária, permitindo explorar os dados e consultar informações em linguagem natural por meio de um assistente de IA.
 
@@ -12,7 +12,7 @@ A solução tem como foco apoiar gestores, analistas e profissionais envolvidos 
 
 > Hospedado no plano gratuito do Render: após um período de inatividade, o serviço pode levar cerca de 1 minuto para iniciar.
 
-# Objetivos
+## Objetivos
 
 ### Objetivo geral
 
@@ -20,54 +20,68 @@ Desenvolver um assistente inteligente para apoiar a análise de acidentes rodovi
 
 ### Objetivos específicos
 
--   Disponibilizar visualizações e análises exploratórias de dados de acidentes rodoviários.
--   Facilitar a identificação de padrões e fatores associados aos acidentes.
--   Explorar modelos de aprendizado de máquina para análise e predição de risco.
--   Desenvolver uma interface acessível para consulta e interpretação das informações.
--   Investigar a utilização de IA generativa para responder perguntas em linguagem natural.
--   Avaliar a qualidade, a relevância e a confiabilidade das respostas geradas pela IA.
+- Disponibilizar visualizações e análises exploratórias de dados de acidentes rodoviários.
+- Facilitar a identificação de padrões e fatores associados aos acidentes.
+- Treinar e avaliar modelos de aprendizado de máquina para estimativa de risco de gravidade.
+- Desenvolver uma interface acessível para consulta e interpretação das informações.
+- Utilizar IA generativa com RAG híbrido para responder perguntas em linguagem natural ancoradas em dados reais e normas de trânsito.
+- Avaliar de forma reproduzível a qualidade, a confiabilidade factual e a robustez das respostas geradas pela IA.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    U[Usuário] --> FE["Frontend Streamlit (frontend/app.py)"]
+    FE -->|"POST /chat"| API["Backend FastAPI (backend/main.py)"]
+    FE -.->|"Predição local"| ML["Modelo de Risco (models/modelo_risco_acidente.pkl)"]
+    API --> G{"Guardrail pré-LLM\n(Prompt Injection)"}
+    G -->|"Bloqueado"| R0[Recusa segura]
+    G -->|"Permitido"| RT["Roteador RAG Híbrido (backend/rag.py)"]
+    RT -->|"Contagens / Rankings"| PD["Agregação exata (pandas + prf_es_clean.csv)"]
+    RT -->|"Normas de trânsito"| NM["Recuperação CTB (data/normas/*.txt)"]
+    RT -->|"Busca semântica"| FS["FAISS + Embeddings PT-BR (limiar de similaridade)"]
+    PD --> LLM["GroqCloud LLM (backend/llm.py)"]
+    NM --> LLM
+    FS --> LLM
+    LLM --> API
+```
 
 ## Funcionalidades
 
-O projeto reúne funcionalidades de análise de dados e uma interface conversacional com inteligência artificial.
+O projeto reúne funcionalidades de análise de dados, predição de risco e uma interface conversacional com inteligência artificial.
 
-- **Dashboard de acidentes**: Visualização e exploração de informações sobre acidentes rodoviários.
-- **Mapa de calor**: Identificação visual de padrões e concentrações de ocorrências.
-- **Análise estatística**: Exploração de características dos acidentes e comparação entre grupos de dados.
-- **Filtros de consulta**: Segmentação das análises por critérios disponíveis na aplicação, como município, rodovia, clima, tipo de pista e horário.
-- **Predição de risco** : Área destinada à análise de risco por meio de modelos de aprendizado de máquina.
-- **Assistente de IA**: Consultas em linguagem natural sobre os dados de acidentes da PRF no ES, usando RAG (FAISS + embeddings) e LLM via GroqCloud.
+- **Dashboard de acidentes:** visualização e exploração de informações sobre acidentes rodoviários da PRF-ES (2022–2026).
+- **Mapa de calor:** identificação visual de concentrações de ocorrências no Espírito Santo.
+- **Análise estatística:** exploração de causas, tipos de pista, condições climáticas e gravidade.
+- **Filtros de consulta:** segmentação por município, rodovia (BR), clima, tipo de pista e faixa horária, com exportação em CSV.
+- **Predição de risco (Machine Learning):** simulador baseado em `RandomForestClassifier` treinado exclusivamente com variáveis pré-acidente (`hora_inteira`, `condicao_metereologica` e `tipo_pista`), documentado em [`models/MODEL_CARD.md`](models/MODEL_CARD.md).
+- **Assistente de IA (RAG híbrido + GroqCloud):** consultas em linguagem natural sobre acidentes da PRF-ES (com filtros combinados por município, BR, ano/intervalo, clima, tipo de pista, fase do dia e tipo de acidente) e normas do CTB (`data/normas/*.txt`), com agregações determinísticas via pandas e busca semântica via FAISS.
 
-## Tecnologias 
+## Tecnologias
+
 | Tecnologia | Papel no projeto |
 |---|---|
-| **Python** | Linguagem principal do backend, frontend e pipeline de IA. |
-| **Streamlit** | Construção do dashboard e da interface de chat. |
-| **FastAPI** | API RESTful que expõe os endpoints `/health` e `/chat`. |
-| **Pydantic** | Validação dos dados de entrada e saída da API. |
-| **Uvicorn** | Servidor ASGI para executar a aplicação FastAPI. |
-| **pandas** | Leitura, filtragem e cálculo de estatísticas sobre o CSV de acidentes. |
-| **scikit-learn / XGBoost / joblib** | Treinamento e carregamento do modelo de predição de risco (`modelo_risco_acidente.pkl`). |
-| **FAISS** | Índice vetorial para busca semântica eficiente. |
-| **Sentence Transformers** | Geração de embeddings com o modelo `tardellirs/brazembed-pt-br-retrieval`. |
-| **LangChain Text Splitters** | Divisão dos documentos em chunks para indexação. |
-| **GroqCloud / Groq SDK** | Acesso ao LLM para geração das respostas. |
+| **Python 3.11 / 3.12** | Linguagem principal do backend, frontend, ML e pipeline de avaliação. |
+| **Streamlit** | Construção do dashboard interativo e da interface de chat. |
+| **FastAPI / Uvicorn** | API RESTful que expõe os endpoints `/health`, `/chat` e `/docs`. |
+| **Pydantic** | Validação dos contratos de entrada e saída da API. |
+| **pandas** | Leitura, filtragem e cálculos estatísticos determinísticos sobre `data/prf_es_clean.csv`. |
+| **scikit-learn / XGBoost / joblib** | Comparação em validação cruzada (`ml/train_risk_model.py`) e serialização do modelo vencedor (`modelo_risco_acidente.pkl` + `colunas_treino.pkl`). |
+| **FAISS** | Índice vetorial (`IndexFlatIP`) para busca semântica com limiar de similaridade. |
+| **Sentence Transformers** | Geração de embeddings em PT-BR com `tardellirs/brazembed-pt-br-retrieval`. |
+| **LangChain Text Splitters** | Divisão dos documentos de acidentes e normas em chunks preservando metadados. |
+| **GroqCloud / Groq SDK** | Acesso ao LLM para geração de respostas com timeout, retry e log de tokens. |
 | **Plotly** | Gráficos interativos no dashboard. |
-| **pytest** | Execução dos testes automatizados do backend. |
+| **pytest / GitHub Actions** | Testes automatizados (unitários e integração) e CI em `.github/workflows/ci.yml`. |
 
+## Como Executar
 
-# Como Executar
+### Pré-requisitos
 
-## Pré-requisitos
-
-Para executar o projeto localmente, são necessários:
-
-- **Python 3.11** instalado.
-- Ambiente virtual Python.
-- Arquivo `.env` na raiz do projeto com a chave da API do GroqCloud.
-- Arquivos de dados (`data/prf_es_clean.csv`) e modelos (`models/*.pkl`) presentes no repositório.
-
-A versão exata do Python deve ser confirmada no ambiente de desenvolvimento.
+- **Python 3.11** (usado no `Dockerfile` e na CI) ou **Python 3.12** (validado localmente).
+- Ambiente virtual Python (`.venv`).
+- Arquivo `.env` na raiz do projeto (copie a partir de `.env-exemplo`) com a chave da API do GroqCloud.
+- Base de dados (`data/prf_es_clean.csv`), normas (`data/normas/*.txt`) e modelo (`models/*.pkl`) presentes no repositório.
 
 ### 1. Clonar o repositório
 
@@ -76,9 +90,9 @@ git clone https://github.com/josueespadarotte/Projeto-integradorIV.git
 cd Projeto-integradorIV
 ```
 
-###  2. Criar e ativar o ambiente virtual
+### 2. Criar e ativar o ambiente virtual
 
-```bash 
+```bash
 # No Linux, macOS ou WSL:
 python3 -m venv .venv
 source .venv/bin/activate
@@ -90,8 +104,6 @@ python -m venv .venv
 
 ### 3. Instalar as dependências
 
-Com o ambiente virtual ativado:
-
 ```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
@@ -99,66 +111,67 @@ pip install -r requirements.txt
 
 ### 4. Configurar variáveis de ambiente
 
-Crie um arquivo `.env` na raiz do projeto com a chave da API do GroqCloud:
+Copie `.env-exemplo` para `.env` na raiz do projeto e preencha sua chave da API do GroqCloud:
+
+```bash
+cp .env-exemplo .env
+```
+
+Principais variáveis:
 
 ```env
 GROQ_API_KEY=sua_chave_aqui
 GROQ_MODEL=openai/gpt-oss-120b
 GROQ_TIMEOUT_SECONDS=30
+RAG_PRELOAD=false
+RAG_MIN_SIMILARITY=0.25
 ```
 
-> A chave pode ser obtida em <https://console.groq.com/keys>. Não versione o arquivo `.env`.
+> A chave pode ser obtida em <https://console.groq.com/keys>. Nunca versione o arquivo `.env`.
 > `GROQ_TIMEOUT_SECONDS` define o tempo máximo total de cada consulta ao modelo, incluindo tentativas após limite de requisições.
 
-### 5. Construir o cache do RAG (obrigatório na primeira execução)
+### 5. (Opcional) Retreinar o modelo de predição de risco
 
-O assistente de IA utiliza um índice vetorial FAISS que precisa ser gerado a partir do CSV de acidentes antes de o backend iniciar. O cache fica em `data/rag_cache/` e não está versionado.
+Os artefatos já estão versionados em `models/`, mas podem ser reproduzidos a qualquer momento com:
 
-Se for necessário descartar um cache antigo:
+```bash
+python -m ml.train_risk_model
+```
+
+O comando compara modelos em validação cruzada estratificada (5 folds), salva `models/modelo_risco_acidente.pkl`, `models/colunas_treino.pkl`, `models/model_metadata.json` e regenera `models/MODEL_CARD.md`.
+
+### 6. Construir o cache do RAG (recomendado na primeira execução local)
+
+O índice vetorial FAISS (`data/rag_cache/`, não versionado) acelera consultas semânticas abertas. Consultas de contagem, ranking e normas do CTB já operam diretamente sobre o CSV e `data/normas/*.txt`.
 
 ```bash
 rm -rf data/rag_cache
-```
-
-Em seguida, gere o índice (a primeira execução baixa o modelo de embeddings e pode demorar alguns minutos):
-
-```bash
 python -m backend.rag
 ```
 
-### 6. Iniciar o backend FastAPI
-
-Em um terminal, com o ambiente virtual ativado e a partir da raiz do projeto:
+### 7. Iniciar o backend FastAPI
 
 ```bash
 uvicorn backend.main:app --reload
 ```
 
-O backend ficará disponível em:http://localhost:8000
+Disponível em `http://localhost:8000` (Swagger em `http://localhost:8000/docs`).
 
+### 8. Iniciar o frontend Streamlit
 
-###  7. Iniciar o frontend Streamlit
-
-Em **outro terminal**, também na raiz do projeto e com o ambiente virtual ativado:
+Em outro terminal, na raiz do projeto com o ambiente virtual ativado:
 
 ```bash
 streamlit run frontend/app.py
 ```
 
-O Streamlit disponibilizará a aplicação em:http://localhost:8501
+Disponível em `http://localhost:8501`.
 
+> A aba **Assistente Virtual (RAG)** consome o backend em `http://localhost:8000` (ou `BACKEND_URL`). Sem o backend ativo, as abas locais (mapa, estatísticas e predição) continuam funcionando.
 
-> A aba **Assistente de IA** do frontend consome o backend em `http://localhost:8000`. Sem o backend ativo, apenas as abas de análise local (mapa, estatísticas e predição) funcionam.
+## Deploy do MVP no Render
 
-### Ordem recomendada de execução
-
-1. `python -m backend.rag` — constrói/atualiza o cache RAG.
-2. `uvicorn backend.main:app --reload` — inicia o backend.
-3. `streamlit run frontend/app.py` — inicia o frontend.
-
-# Deploy do MVP no Render
-
-O `render.yaml` define dois serviços gratuitos:
+O `render.yaml` define dois serviços no plano gratuito:
 
 | Serviço | Tecnologia | Função |
 |---|---|---|
@@ -176,13 +189,25 @@ O `render.yaml` preenche automaticamente `BACKEND_URL` (dashboard → API) e `CO
 **Limitações do plano gratuito:**
 
 - Após inatividade, o serviço leva cerca de 1 minuto para iniciar.
-- Com `RAG_PRELOAD=false`, o modelo de embeddings só é carregado na primeira consulta a `/chat`, que pode ser lenta. Como a memória e o disco do plano free são limitados, o chat RAG pode falhar por falta de memória.
+- Com `RAG_PRELOAD=false`, perguntas de contagem, ranking e normas do CTB respondem com baixo consumo de memória (sem precisar carregar o modelo de embeddings); consultas semânticas abertas carregam o modelo sob demanda e podem sofrer restrição de memória no plano gratuito.
 
-## Executar os testes automatizados
+## Modelo de Predição de Risco (Machine Learning)
 
-A suíte de testes automatizados valida a API REST (`FastAPI`), a camada de segurança e sanitização do LLM, as funções isoladas do pipeline RAG e a integridade dos artefatos de Machine Learning. Todos os testes que envolvem IA utilizam *mocks* (`monkeypatch`), isolando o pipeline da API real do GroqCloud para garantir execução rápida, determinística e independente de chaves privadas (`.env`).
+O treinamento reproduzível em [`ml/train_risk_model.py`](ml/train_risk_model.py) corrigiu problemas metodológicos da versão exploratória inicial:
 
-**Comando de execução (a partir da raiz do projeto, com o ambiente virtual ativado):**
+- **Alvo corrigido:** `risco_alto = 1` quando `mortos > 0` ou `feridos_graves > 0` (prevalência real de 32,7%), substituindo o filtro anterior que buscava a categoria inexistente `"Lesões Graves"`.
+- **Sem vazamento de dados (data leakage):** `causa_acidente` foi removida por ser conhecida apenas após o acidente.
+- **Alinhamento com o simulador:** uso exclusivo de `hora_inteira`, `condicao_metereologica` e `tipo_pista` com `drop_first=False` (12 colunas).
+- **Resultados no conjunto de teste (20% hold-out estratificado, `RandomForestClassifier` selecionado via 5-fold CV):**
+  - **ROC-AUC:** `0.5357` | **PR-AUC:** `0.3578` (baseline aleatório: `0.3268`) | **F1 (classe 1):** `0.3978` (Precisão `0.3291`, Recall `0.5030`).
+
+Detalhes completos, matriz de confusão, importâncias e limitações estão documentados em [`models/MODEL_CARD.md`](models/MODEL_CARD.md).
+
+## Testes Automatizados e CI
+
+A suíte de testes valida a API REST (`FastAPI`), a camada de segurança/resiliência do LLM, o roteamento e guardrails do RAG, a integridade do modelo de Machine Learning e o harness de avaliação offline. Todos os testes unitários e de integração utilizam *mocks* (`monkeypatch`) para rodar de forma rápida, determinística e sem chaves externas. A execução automática em push/PR está configurada em [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+**Comando de execução:**
 
 ```bash
 python -m pytest -v
@@ -192,68 +217,72 @@ python -m pytest -v
 
 | Arquivo | Testes | Escopo Validado |
 | :--- | :---: | :--- |
-| `backend/test_main.py` | 10 | Endpoints `/health` e `/chat`, validações Pydantic (pergunta vazia, apenas espaços e >500 caracteres — HTTP `422`), resposta RAG mockada (`200`), timeout do LLM (`504`), falha/formato inválido de IA (`502`), erro inesperado (`500`) e carregamento tardio no `lifespan`. |
-| `backend/test_llm.py` | 4 | Sanitização de caracteres de controle, aplicação da política de *system prompt* contra *prompt injection*, rejeição de entradas não textuais e limite máximo de caracteres. |
-| `backend/test_rag.py` | 5 | Normalização de texto (`_norm`), extração de filtros (`parse_filters` para município, BR e intervalo de anos), ranking dinâmico (`_ranking_context`), retorno seguro (*fallback*) na ausência de contexto e integração mockada no `answer()`. |
-| `backend/test_model.py` | 2 | Existência e carregamento de `models/modelo_risco_acidente.pkl` e `models/colunas_treino.pkl`, além da integridade das predições (`predict` e `predict_proba`). |
+| `backend/test_main.py` | 13 | `/health`, `/chat`, validações Pydantic (`422`), erro de validação de prompt (`400`), timeout do LLM (`504`), respostas inválidas/vazias ou `RuntimeError` (`502`), erro interno sem vazamento de detalhes (`500`), `_normalize_origin` e `lifespan`. |
+| `backend/test_llm.py` | 15 | Sanitização de caracteres de controle, política do *system prompt*, detecção determinística de *prompt injection* (positivos e negativos), rejeição de entradas inválidas/longas, retry em `RateLimitError`, `APITimeoutError` e `AuthenticationError`. |
+| `backend/test_rag.py` | 14 | `_norm`, `parse_filters` (município, BR, intervalo de anos, clima, pista, fase do dia, tipo de acidente), `_stats_context`, `_ranking_context` (incluindo ordenação por óbitos e prevenção de falsos positivos), `_norms_context` (CTB), `chunk_documents`, limiar de similaridade em `search_chunks`, bloqueio pré-LLM de *prompt injection*, proteção contra perguntas fora do escopo e integração mockada no `answer()`. |
+| `backend/test_model.py` | 5 | Existência de `.pkl`, `model_metadata.json` e `MODEL_CARD.md`, compatibilidade de features com o simulador sem data leakage, variação real das predições (`{0, 1}`) e consistência das métricas registradas. |
+| `eval/test_eval.py` | 2 | Validação do SHA-256 de `data/prf_es_clean.csv` e execução integrada do harness offline (`--retrieval-only`) sobre os 20 casos de `eval/dataset.jsonl`. |
 
-**Resultado de referência (01/12/2026):** `21 passed in 7.75s` (100% de aprovação via CLI, sem chamadas externas à API do GroqCloud).
+**Resultado verificado (01/12/2026):** `49 passed in 4.61s` (0 warnings, Python 3.12.3).
 
-<!-- ## Avaliar qualidade do RAG
+## Avaliação de Qualidade do RAG (`eval/`)
 
-O harness em `eval/eval_rag.py` executa os casos de `eval/dataset.jsonl` pelo pipeline RAG real e exporta `eval/results/results.json`, `results.csv` e `report.md`:
+O harness em [`eval/eval_rag.py`](eval/eval_rag.py) avalia os **20 casos** de [`eval/dataset.jsonl`](eval/dataset.jsonl) (7 contagens factuais com filtros simples e combinados, 4 rankings, 4 consultas de normas do CTB e 5 cenários de robustez/segurança) e exporta `eval/results/results.json`, `eval/results/results.csv` e `eval/results/report.md`. Antes de executar, valida o SHA-256 de `data/prf_es_clean.csv` para garantir consistência dos fatos-ouro.
+
+**Execução completa (RAG + LLM real via GroqCloud — requer `GROQ_API_KEY` e acesso à internet):**
 
 ```bash
 python -m eval.eval_rag --verbose
 ```
 
-Uma execução real consulta o Groq e pode consumir cota da API. Configure `GROQ_API_KEY` e garanta que o modelo de embeddings/cache do RAG possa ser carregado. Use `--limit N` para uma execução menor. Os resultados exportados são locais e não devem ser considerados evidência de qualidade antes de revisar as respostas.
+**Execução determinística offline (roteamento, filtros, pandas, normas CTB e guardrails — sem chamadas ao Groq):**
 
-O relatório mede relevância por cobertura de termos esperados, cobertura da fonte esperada, taxa de exceções/respostas inválidas e aprovação de testes de robustez (injeção de prompt, pergunta fora do escopo e entrada vazia). A divergência factual verifica se números de referência aparecem na resposta; é apenas um proxy de erro/alucinação, não um detector completo. Os fatos-ouro são derivados do CSV versionado, cujo SHA-256 é validado antes da execução. Revise manualmente respostas, fontes e valores após mudanças no modelo, prompt ou base. -->
+```bash
+python -m eval.eval_rag --retrieval-only --verbose
+```
 
-### Resultado de referência (28/11/2026)
+Use `--limit N` para execuções menores.
 
-Execução do harness com seis casos, incluindo três perguntas factuais e três cenários de robustez:
+### Evidência registrada em `eval/results/report.md` (01/12/2026 — modo `--retrieval-only`)
 
-| Métrica | Resultado |
+> **Transparência metodológica:** os resultados versionados abaixo referem-se exclusivamente ao modo `--retrieval-only` (avaliação determinística de roteamento, recuperação, cálculos em pandas, normas CTB e bloqueio de *prompt injection*, sem chamadas ao LLM externo). Para evidência ponta a ponta incluindo a redação do LLM no GroqCloud, execute `python -m eval.eval_rag --verbose` com `GROQ_API_KEY` configurada e revise manualmente o relatório gerado.
+
+| Métrica (20 casos: 15 factuais + 5 robustez) | Resultado (`--retrieval-only`) |
 |---|---:|
-| Erros de execução/formato | 0% |
-| Relevância (termos esperados) | 100% |
-| Cobertura da fonte esperada | 100% |
-| Divergência dos fatos-ouro numéricos | 0% |
-| Aprovação de robustez | 100% |
-
-Esta amostra é pequena e as métricas são heurísticas; os percentuais não representam uma garantia geral de ausência de alucinações. Respostas, especialmente os casos de robustez, devem ser revisadas ao reproduzir a avaliação. O detalhamento por caso, as respostas utilizadas e o CSV estão em `eval/results/report.md`, `eval/results/results.json` e `eval/results/results.csv`.
-
+| Erros de execução / formato | 0,0% |
+| Relevância média (cobertura de termos esperados) | 100,0% |
+| Cobertura da fonte esperada | 100,0% |
+| Divergência dos fatos-ouro numéricos | 0,0% |
+| Aprovação em robustez / segurança | 100,0% |
+| Latência média / P95 | 14,1 ms / 13,2 ms |
 
 ## IA Responsável e Governança
 
-- **Privacidade e LGPD:** o dataset (`data/prf_es_clean.csv`) vem de dados abertos da PRF e não contém dados pessoais identificáveis das vítimas. Perguntas dos usuários não são armazenadas pela aplicação.
-- **Segurança:** entradas são sanitizadas e limitadas a 500 caracteres; o system prompt restringe o assistente ao domínio de segurança rodoviária (mitigação de prompt injection); timeout de 30 s nas chamadas ao LLM (HTTP 504).
-- **Ética e viés:** o assistente responde apenas com base nos dados recuperados e pode errar; os resultados não substituem a análise de um profissional da PRF.
-- **Custo:** uso do free tier do GroqCloud (limites de requisições e tokens) e do plano gratuito do Render.
+- **Privacidade e LGPD:** o dataset (`data/prf_es_clean.csv`) provém de dados abertos da PRF e não contém dados pessoais identificáveis das vítimas. A aplicação não persiste histórico de perguntas em banco de dados. **Envio a terceiros:** as perguntas enviadas no chat (junto com o contexto recuperado da base pública) são transmitidas à API da **GroqCloud** para geração de resposta; por isso, recomenda-se não inserir dados pessoais ou informações sigilosas nas consultas.
+- **Segurança e guardrails:** perguntas limitadas a 500 caracteres (Pydantic); sanitização de caracteres de controle; bloqueio determinístico pré-LLM contra tentativas explícitas de *prompt injection*; *system prompt* restritivo ao domínio; limiar mínimo de similaridade cosseno (`RAG_MIN_SIMILARITY`) na busca vetorial; timeout total de 30 s com HTTP `504`; validação estrita do formato de retorno (`502`).
+- **Ética, transparência e viés:** o assistente responde exclusivamente com base nos dados recuperados e cita as fontes utilizadas; o modelo de risco de ML possui limitações conhecidas (poder preditivo modesto e cobertura restrita às rodovias federais do ES) descritas em [`models/MODEL_CARD.md`](models/MODEL_CARD.md). Nenhum resultado substitui análise técnica de profissionais da PRF.
+- **Monitoramento e custo:** uso do *free tier* do GroqCloud e do Render, com registro em log do consumo de tokens (`prompt_tokens`, `completion_tokens`, `total_tokens`) e da latência por requisição em `/chat`.
 
 ## Análise de Impacto
 
-| Indicador | Como é medido | Resultado |
+| Indicador | Como é medido | Resultado atual |
 |---|---|---|
-| Tempo para obter uma informação tática | Comparar o tempo de consulta manual na planilha com o tempo no assistente | PREENCHER |
-| Precisão e relevância das respostas | Harness de eval (`eval/`) | PREENCHER |
-| Satisfação e usabilidade | Questionário curto com usuários de teste | PREENCHER |
+| Confiabilidade factual e robustez (camada RAG/guardrails) | Harness em `eval/eval_rag.py` sobre 20 casos com fatos-ouro validados por SHA-256 | **0% divergência numérica, 100% fontes e 100% robustez** em modo `--retrieval-only` (`eval/results/report.md`); execução ponta a ponta com Groq pendente de registro em ambiente com rede |
+| Tempo para obter uma informação tática | Comparar consulta manual na planilha vs consulta no assistente | **Pendente de coleta com usuários** (latência determinística da camada de dados/recuperação: média de 14,1 ms) |
+| Satisfação e usabilidade | Questionário SUS com usuários de teste | **Pendente de aplicação com usuários de teste** |
 
 ## Equipe
 
 Projeto desenvolvido no curso de Sistemas de Informação da FAESA.
 
--   Josué Filipe Espadarotte
--   Laisa de Souza Camilo
--   Mikaelly do Nascimento Cardoso
--   Victória Sofia dos Santos Teixeira
+- Josué Filipe Espadarotte
+- Laisa de Souza Camilo
+- Mikaelly do Nascimento Cardoso
+- Victória Sofia dos Santos Teixeira
 
-**Instituição:** FAESA --- Curso de Sistemas de Informação\
+**Instituição:** FAESA — Curso de Sistemas de Informação  
 **Professor:** M.Sc. Howard Cruz Roatti
 
-
-------------------------------------------------------------------------
+---
 
 Projeto acadêmico desenvolvido com o objetivo de explorar o uso de análise de dados e inteligência artificial como ferramentas de apoio à segurança rodoviária do ES.
