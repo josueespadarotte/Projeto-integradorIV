@@ -57,3 +57,35 @@ def test_lifespan_defers_rag_loading_by_default(monkeypatch):
             pass
 
     asyncio.run(run_lifespan())
+
+def test_chat_whitespace_only_question():
+    """Bloqueia pergunta contendo apenas espaços em branco (422)."""
+    response = client.post("/chat", json={"question": "     "})
+    assert response.status_code == 422
+
+
+def test_chat_question_too_long():
+    """Bloqueia pergunta que excede o limite de 500 caracteres (422)."""
+    response = client.post("/chat", json={"question": "a" * 501})
+    assert response.status_code == 422
+
+
+def test_chat_runtime_error_returns_502(monkeypatch):
+    """Garante que falhas de execução do componente de IA retornem 502."""
+    def fail(question):
+        raise RuntimeError("Falha simulada na API Groq")
+
+    monkeypatch.setattr(main, "responder", fail)
+    response = client.post("/chat", json={"question": "Quantos acidentes na BR-101?"})
+    assert response.status_code == 502
+    assert "Falha simulada na API Groq" in response.json()["detail"]
+
+
+def test_chat_unexpected_error_returns_500(monkeypatch):
+    """Garante que exceções inesperadas retornem 500 sem vazar stack trace."""
+    def crash(question):
+        raise ValueError("Erro inesperado")
+
+    monkeypatch.setattr(main, "responder", crash)
+    response = client.post("/chat", json={"question": "Quantos acidentes na BR-101?"})
+    assert response.status_code == 500

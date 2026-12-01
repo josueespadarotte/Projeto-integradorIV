@@ -306,6 +306,9 @@ def _ranking_context(question: str, filters: dict[str, list[str]]) -> dict[str, 
     elif "rodovia" in q_lower or "br" in q_lower:
         top_dados = sub['br'].value_counts().head(10)
         titulo = "rodovias (BRs)"
+    elif "pista" in q_lower or "via" in q_lower:
+        top_dados = sub['tipo_pista'].value_counts().head(10)
+        titulo = "tipos de pista"
     elif "tipo" in q_lower:
         top_dados = sub['tipo_acidente'].value_counts().head(10)
         titulo = "tipos de acidente"
@@ -399,6 +402,11 @@ def answer(question: str) -> dict[str, Any]:
     if not chunks:
         chunks = search_chunks(question, top_k=TOP_K)
 
+    if not chunks:
+        return {
+            "resposta": "Não encontrei informação suficiente na base para responder.",
+            "fontes": [],
+        }
 
     response = generate_response(_build_prompt(question, chunks))
 
