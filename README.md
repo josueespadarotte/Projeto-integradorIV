@@ -177,9 +177,12 @@ No backend, `RAG_PRELOAD=false` permite que o serviço inicie e responda ao heal
 
 ## Executar os testes automatizados
 
+A suíte de testes automatizados valida a API REST (`FastAPI`), a camada de segurança e sanitização do LLM, as funções isoladas do pipeline RAG e a integridade dos artefatos de Machine Learning. Todos os testes que envolvem IA utilizam *mocks* (`monkeypatch`), isolando o pipeline da API real do GroqCloud para garantir execução rápida, determinística e independente de chaves privadas (`.env`).
+
+**Comando de execução (a partir da raiz do projeto, com o ambiente virtual ativado):**
+
 ```bash
-pytest backend/test_main.py -v
-```
+python -m pytest -v
 
 ## Avaliar qualidade do RAG
 
