@@ -183,6 +183,18 @@ A suíte de testes automatizados valida a API REST (`FastAPI`), a camada de segu
 
 ```bash
 python -m pytest -v
+```
+
+### Cobertura e Evidências de Teste
+
+| Arquivo | Testes | Escopo Validado |
+| :--- | :---: | :--- |
+| `backend/test_main.py` | 10 | Endpoints `/health` e `/chat`, validações Pydantic (pergunta vazia, apenas espaços e >500 caracteres — HTTP `422`), resposta RAG mockada (`200`), timeout do LLM (`504`), falha/formato inválido de IA (`502`), erro inesperado (`500`) e carregamento tardio no `lifespan`. |
+| `backend/test_llm.py` | 4 | Sanitização de caracteres de controle, aplicação da política de *system prompt* contra *prompt injection*, rejeição de entradas não textuais e limite máximo de caracteres. |
+| `backend/test_rag.py` | 5 | Normalização de texto (`_norm`), extração de filtros (`parse_filters` para município, BR e intervalo de anos), ranking dinâmico (`_ranking_context`), retorno seguro (*fallback*) na ausência de contexto e integração mockada no `answer()`. |
+| `backend/test_model.py` | 2 | Existência e carregamento de `models/modelo_risco_acidente.pkl` e `models/colunas_treino.pkl`, além da integridade das predições (`predict` e `predict_proba`). |
+
+**Resultado de referência (01/12/2026):** `21 passed in 7.75s` (100% de aprovação via CLI, sem chamadas externas à API do GroqCloud).
 
 ## Avaliar qualidade do RAG
 
