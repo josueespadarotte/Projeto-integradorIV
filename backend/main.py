@@ -1,25 +1,23 @@
 from __future__ import annotations
+
 import logging
 import os
+import time
+from contextlib import asynccontextmanager
 from typing import List
-from contextlib import asynccontextmanager  # <-- ADICIONADO AQUI
+
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-from .llm import LLMTimeoutError
+from .llm import LLMTimeoutError, PromptValidationError
+from .rag import _get_pipeline, answer as responder
 
 load_dotenv()
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("backend")
-
-
-# ---------------------------------------------------------------------------
-# Integração com o componente de IA
-# ---------------------------------------------------------------------------
-from .rag import answer as responder, _get_pipeline
 
 
 # ---------------------------------------------------------------------------
@@ -33,7 +31,6 @@ class ChatRequest(BaseModel):
         description="Pergunta em linguagem natural sobre acidentes rodoviários ou normas de trânsito.",
         examples=["Quantos acidentes fatais ocorreram no Espírito Santo em 2023?"],
     )
-
 
     @field_validator("question")
     @classmethod
@@ -59,12 +56,12 @@ class HealthResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Aplicação e Carregamento Antecipado (Startup)
 # ---------------------------------------------------------------------------
-@asynccontextmanager  # <-- ADICIONADO AQUI
+@asynccontextmanager
 async def lifespan(app: FastAPI):
     if os.getenv("RAG_PRELOAD", "false").lower() in {"1", "true", "yes"}:
-        logger.info("⏳ INICIANDO CARREGAMENTO DA IA. POR FAVOR, AGUARDE...")
+        logger.info("Iniciando carregamento antecipado do pipeline RAG...")
         _get_pipeline()
-        logger.info("✅ MODELO CARREGADO! PRONTO PARA PERGUNTAS.")
+        logger.info("Pipeline RAG carregado e pronto para consultas.")
     else:
         logger.info("Carregamento do RAG adiado até a primeira consulta.")
     yield
@@ -75,11 +72,12 @@ app = FastAPI(
     description=(
         "Backend do assistente conversacional baseado em RAG + Groq. "
         "Recebe perguntas em linguagem natural e responde com base nos dados "
-        "de acidentes e normas de trânsito selecionados pelo grupo."
+        "de acidentes da PRF-ES e nas normas do Código de Trânsito Brasileiro."
     ),
-    version="0.1.0",
-    lifespan=lifespan  # <-- ADICIONADO AQUI
+    version="1.0.0",
+    lifespan=lifespan,
 )
+
 
 def _normalize_origin(origin: str) -> str:
     origin = origin.strip().rstrip("/")
@@ -92,13 +90,16 @@ cors_origins = [
     _normalize_origin(origin)
     for origin in os.getenv("CORS_ORIGINS", "*").split(",")
     if origin.strip()
-]
+] or ["*"]
+
+# Credenciais só são habilitadas quando a origem é explícita (evita wildcard + credentials).
+allow_credentials = "*" not in cors_origins
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_credentials=allow_credentials,
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -124,12 +125,14 @@ def health() -> HealthResponse:
         "e devolve a resposta junto com as fontes utilizadas."
     ),
     responses={
-        422: {"description": "Pergunta ausente ou vazia."},
+        400: {"description": "Prompt inválido ou acima do limite permitido."},
+        422: {"description": "Pergunta ausente, vazia ou acima de 500 caracteres."},
         502: {"description": "Falha no componente de IA ou resposta vazia."},
         504: {"description": "A consulta à API do modelo excedeu o tempo limite."},
     },
 )
 def chat(payload: ChatRequest) -> ChatResponse:
+    started_at = time.monotonic()
     try:
         result = responder(payload.question)
         if not isinstance(result, dict):
@@ -142,6 +145,9 @@ def chat(payload: ChatRequest) -> ChatResponse:
         if not all(isinstance(source, str) for source in sources):
             raise RuntimeError("O componente RAG retornou fontes em formato inválido.")
         answer_text = answer_text.strip()
+    except PromptValidationError as exc:
+        logger.warning("Prompt rejeitado em /chat: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except LLMTimeoutError as exc:
         logger.warning("Tempo limite excedido ao processar /chat: %s", exc)
         raise HTTPException(status_code=504, detail=str(exc)) from exc
@@ -158,6 +164,8 @@ def chat(payload: ChatRequest) -> ChatResponse:
             detail="O componente de IA retornou uma resposta vazia.",
         )
 
+    elapsed_ms = (time.monotonic() - started_at) * 1000
+    logger.info("/chat processado em %.1f ms (fontes=%d)", elapsed_ms, len(sources))
     return ChatResponse(answer=answer_text, sources=sources)
 
 
