@@ -19,7 +19,7 @@ services:
         fromService:
           type: web
           name: projeto-integrador-dashboard
-          property: host
+          envVarKey: RENDER_EXTERNAL_URL
   - type: web
     name: projeto-integrador-dashboard
     runtime: python
@@ -31,4 +31,4 @@ services:
         fromService:
           type: web
           name: projeto-integrador-api
-          property: host
+          envVarKey: RENDER_EXTERNAL_URL
