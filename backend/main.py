@@ -7,17 +7,14 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
+from rag import answer as responder, _get_pipeline
+
 
 load_dotenv()
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("backend")
 
-
-# ---------------------------------------------------------------------------
-# Integração com o componente de IA
-# ---------------------------------------------------------------------------
-from rag import answer as responder, _get_pipeline  # <-- ADICIONADO O _get_pipeline AQUI
 
 
 # ---------------------------------------------------------------------------
