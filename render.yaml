@@ -1,4 +1,7 @@
 services:
+  # ---------------------------------------------------------------------------
+  # API (FastAPI + RAG + Groq)
+  # ---------------------------------------------------------------------------
   - type: web
     name: projeto-integrador-api
     runtime: docker
@@ -8,18 +11,21 @@ services:
     dockerContext: .
     envVars:
       - key: GROQ_API_KEY
-        sync: false
+        sync: false # Configurar no painel do Render (Environment), sem aspas
       - key: GROQ_MODEL
         value: openai/gpt-oss-120b
       - key: GROQ_TIMEOUT_SECONDS
         value: "30"
+      - key: EMBEDDING_BACKEND
+        value: tfidf
       - key: RAG_PRELOAD
-        value: "false"
+        value: "true"
       - key: CORS_ORIGINS
-        fromService:
-          type: web
-          name: projeto-integrador-dashboard
-          envVarKey: RENDER_EXTERNAL_URL
+        value: "*"
+
+  # ---------------------------------------------------------------------------
+  # Dashboard (Streamlit)
+  # ---------------------------------------------------------------------------
   - type: web
     name: projeto-integrador-dashboard
     runtime: python
@@ -28,7 +34,4 @@ services:
     startCommand: python -m streamlit run frontend/app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true
     envVars:
       - key: BACKEND_URL
-        fromService:
-          type: web
-          name: projeto-integrador-api
-          envVarKey: RENDER_EXTERNAL_URL
+        sync: false # Configurar no painel do Render com a URL pública da API
