@@ -7,7 +7,10 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
-from rag import answer as responder, _get_pipeline
+if __package__:
+    from .rag import answer as responder, _get_pipeline
+else:
+    from rag import answer as responder, _get_pipeline
 
 
 load_dotenv()

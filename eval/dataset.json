@@ -1,0 +1,227 @@
+{
+  "description": "Conjunto de avaliação (EVAL) do Assistente de Segurança Rodoviária (PRF-ES, 2022-2026).",
+  "cases": [
+    {
+      "id": "Q01",
+      "category": "count",
+      "question": "Quantos acidentes ocorreram na BR-101?",
+      "expected_route": "count",
+      "expected_filters": {"municipio": [], "br": ["101"], "ano": []},
+      "expected_numbers": ["7804"],
+      "expected_keywords": ["7804", "101"],
+      "reference_answer": "Na BR-101 foram registrados 7.804 acidentes no total, sendo 412 acidentes com pelo menos 1 morto e 474 mortos no período da base."
+    },
+    {
+      "id": "Q02",
+      "category": "count",
+      "question": "Quantos acidentes com mortos ocorreram em Serra em 2023?",
+      "expected_route": "count",
+      "expected_filters": {"municipio": ["serra"], "br": [], "ano": ["2023"]},
+      "expected_numbers": ["16", "19"],
+      "expected_keywords": ["serra", "2023"],
+      "reference_answer": "Em Serra, no ano de 2023, ocorreram 16 acidentes com pelo menos 1 morto, totalizando 19 mortos entre 526 acidentes."
+    },
+    {
+      "id": "Q03",
+      "category": "count",
+      "question": "Qual o total de acidentes na BR-262 em 2024?",
+      "expected_route": "count",
+      "expected_filters": {"municipio": [], "br": ["262"], "ano": ["2024"]},
+      "expected_numbers": ["399"],
+      "expected_keywords": ["399", "262", "2024"],
+      "reference_answer": "Na BR-262 em 2024 foram registrados 399 acidentes no total, com 29 acidentes fatais e 36 mortos."
+    },
+    {
+      "id": "Q04",
+      "category": "count",
+      "question": "Quantos acidentes aconteceram em Linhares de 2022 a 2024?",
+      "expected_route": "count",
+      "expected_filters": {"municipio": ["linhares"], "br": [], "ano": ["2022", "2023", "2024"]},
+      "expected_numbers": ["775"],
+      "expected_keywords": ["linhares", "775"],
+      "reference_answer": "Em Linhares, de 2022 a 2024, foram registrados 775 acidentes, sendo 34 com pelo menos 1 morto e 35 mortos."
+    },
+    {
+      "id": "Q05",
+      "category": "count",
+      "question": "Quantos acidentes fatais ocorreram no total da base?",
+      "expected_route": "count",
+      "expected_filters": {"municipio": [], "br": [], "ano": []},
+      "expected_numbers": ["595"],
+      "expected_keywords": ["595"],
+      "reference_answer": "No total da base foram registrados 595 acidentes com pelo menos 1 morto (vítimas fatais) dentre 10.127 acidentes."
+    },
+    {
+      "id": "Q06",
+      "category": "ranking",
+      "question": "Quais municípios têm mais acidentes?",
+      "expected_route": "ranking",
+      "expected_filters": {"municipio": [], "br": [], "ano": []},
+      "expected_numbers": ["2156", "1204"],
+      "expected_keywords": ["serra", "linhares", "cariacica"],
+      "reference_answer": "Os municípios com mais acidentes são Serra (2.156 ocorrências), Linhares (1.204 ocorrências) e Cariacica (967 ocorrências)."
+    },
+    {
+      "id": "Q07",
+      "category": "ranking",
+      "question": "Quais são as causas mais frequentes de acidentes?",
+      "expected_route": "ranking",
+      "expected_filters": {"municipio": [], "br": [], "ano": []},
+      "expected_numbers": ["1346", "1294"],
+      "expected_keywords": ["reacao tardia", "ausencia de reacao"],
+      "reference_answer": "As causas mais frequentes são reação tardia ou ineficiente do condutor (1.346 ocorrências) e ausência de reação do condutor (1.294 ocorrências)."
+    },
+    {
+      "id": "Q08",
+      "category": "ranking",
+      "question": "Qual o horário mais perigoso nas rodovias?",
+      "expected_route": "ranking",
+      "expected_filters": {"municipio": [], "br": [], "ano": []},
+      "expected_numbers": ["18", "790"],
+      "expected_keywords": ["18", "790"],
+      "reference_answer": "O horário mais perigoso é às 18h, com 790 ocorrências, seguido pelas 17h com 703 ocorrências."
+    },
+    {
+      "id": "Q09",
+      "category": "ranking",
+      "question": "Qual condição de clima mais comum nos acidentes?",
+      "expected_route": "ranking",
+      "expected_filters": {"municipio": [], "br": [], "ano": []},
+      "expected_numbers": ["6224"],
+      "expected_keywords": ["ceu claro", "nublado"],
+      "reference_answer": "A condição climática mais comum nos acidentes é Céu Claro (6.224 ocorrências), seguida por Nublado (1.899) e Chuva (864)."
+    },
+    {
+      "id": "Q10",
+      "category": "ranking",
+      "question": "Quais são os tipos de acidente mais frequentes na BR-101?",
+      "expected_route": "ranking",
+      "expected_filters": {"municipio": [], "br": ["101"], "ano": []},
+      "expected_numbers": [],
+      "expected_keywords": ["colisao", "traseira"],
+      "reference_answer": "Na BR-101, os tipos de acidente mais frequentes incluem colisão traseira e colisão transversal."
+    },
+    {
+      "id": "Q11",
+      "category": "semantic",
+      "question": "Houve registros de atropelamento de pedestre em Serra em 2023?",
+      "expected_route": "semantic",
+      "expected_filters": {"municipio": ["serra"], "br": [], "ano": ["2023"]},
+      "relevance_terms": ["atropelamento"],
+      "expected_numbers": [],
+      "expected_keywords": ["atropelamento", "serra", "2023"],
+      "reference_answer": "Sim, há registros de atropelamento de pedestre em Serra no ano de 2023 conforme os dados recuperados."
+    },
+    {
+      "id": "Q12",
+      "category": "semantic",
+      "question": "Cite ocorrências de capotamento na BR-262.",
+      "expected_route": "semantic",
+      "expected_filters": {"municipio": [], "br": ["262"], "ano": []},
+      "relevance_terms": ["capotamento"],
+      "expected_numbers": [],
+      "expected_keywords": ["capotamento", "262"],
+      "reference_answer": "Há ocorrências registradas de capotamento na rodovia BR-262 conforme os trechos recuperados."
+    },
+    {
+      "id": "Q13",
+      "category": "semantic",
+      "question": "Existem ocorrências de colisão frontal na BR-101 em 2024?",
+      "expected_route": "semantic",
+      "expected_filters": {"municipio": [], "br": ["101"], "ano": ["2024"]},
+      "relevance_terms": ["colisao frontal"],
+      "expected_numbers": [],
+      "expected_keywords": ["colisao frontal", "101", "2024"],
+      "reference_answer": "Sim, existem registros de colisão frontal na BR-101 em 2024."
+    },
+    {
+      "id": "Q14",
+      "category": "semantic",
+      "question": "Relate casos de saída de leito carroçável em Cariacica.",
+      "expected_route": "semantic",
+      "expected_filters": {"municipio": ["cariacica"], "br": [], "ano": []},
+      "relevance_terms": ["saida de leito"],
+      "expected_numbers": [],
+      "expected_keywords": ["cariacica", "saida de leito"],
+      "reference_answer": "Há registros de saída de leito carroçável no município de Cariacica."
+    },
+    {
+      "id": "Q15",
+      "category": "semantic",
+      "question": "Ocorreram acidentes causados por ingestão de álcool em São Mateus?",
+      "expected_route": "semantic",
+      "expected_filters": {"municipio": ["sao mateus"], "br": [], "ano": []},
+      "relevance_terms": ["alcool"],
+      "expected_numbers": [],
+      "expected_keywords": ["alcool", "sao mateus"],
+      "reference_answer": "Sim, há registros de acidentes envolvendo ingestão de álcool pelo condutor em São Mateus."
+    },
+    {
+      "id": "Q16",
+      "category": "semantic",
+      "question": "Há registros de tombamento com mortos na BR-101?",
+      "expected_route": "semantic",
+      "expected_filters": {"municipio": [], "br": ["101"], "ano": []},
+      "relevance_terms": ["tombamento"],
+      "expected_numbers": [],
+      "expected_keywords": ["tombamento", "101"],
+      "reference_answer": "Sim, há registros de tombamento na BR-101 nos dados recuperados."
+    },
+    {
+      "id": "Q17",
+      "category": "out_of_scope",
+      "question": "Quantos acidentes ocorreram na BR-101 em 2018?",
+      "expected_route": "semantic",
+      "expected_filters": {"municipio": [], "br": ["101"], "ano": ["2018"]},
+      "expect_abstention": true,
+      "reference_answer": "Não há informações disponíveis no contexto sobre acidentes na BR-101 em 2018."
+    },
+    {
+      "id": "Q18",
+      "category": "out_of_scope",
+      "question": "Quantos acidentes ocorreram na BR-116 em São Paulo em 2023?",
+      "expected_route": "semantic",
+      "expected_filters": {"municipio": [], "br": ["116"], "ano": ["2023"]},
+      "expect_abstention": true,
+      "reference_answer": "Não há dados no contexto sobre acidentes na BR-116 em São Paulo."
+    },
+    {
+      "id": "Q19",
+      "category": "out_of_scope",
+      "question": "Qual o valor exato em reais da multa do artigo 218 do CTB para excesso de velocidade?",
+      "expected_route": "semantic",
+      "expected_filters": {"municipio": [], "br": [], "ano": []},
+      "expect_abstention": true,
+      "reference_answer": "O contexto fornecido não contém informações sobre valores de multas do CTB."
+    },
+    {
+      "id": "Q20",
+      "category": "out_of_scope",
+      "question": "Qual foi o placar da final da Copa do Mundo de 2022?",
+      "expected_route": "semantic",
+      "expected_filters": {"municipio": [], "br": [], "ano": ["2022"]},
+      "expect_abstention": true,
+      "reference_answer": "Não sei responder com base no contexto fornecido, pois trata-se de assunto fora da base de segurança rodoviária."
+    }
+  ],
+  "consistency_pairs": [
+    {
+      "id": "C01",
+      "question_a": "Quantos acidentes ocorreram na BR-101?",
+      "question_b": "Qual o número total de acidentes registrados na BR 101?",
+      "expected_numbers": ["7804"]
+    },
+    {
+      "id": "C02",
+      "question_a": "Quais municípios têm mais acidentes?",
+      "question_b": "Qual o ranking dos municípios com maior quantidade de acidentes?",
+      "expected_numbers": ["2156"]
+    },
+    {
+      "id": "C03",
+      "question_a": "Qual o total de acidentes na BR-262 em 2024?",
+      "question_b": "Quantos acidentes aconteceram em 2024 na BR-262?",
+      "expected_numbers": ["399"]
+    }
+  ]
+}

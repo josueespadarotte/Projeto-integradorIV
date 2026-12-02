@@ -1,0 +1,774 @@
+{
+  "timestamp_utc": "2026-12-02T03:02:39.214610+00:00",
+  "components_requested": [
+    "rag",
+    "ml",
+    "llm"
+  ],
+  "results": {
+    "rag": {
+      "status": "completed",
+      "summary": {
+        "total_cases": 20,
+        "index_total_vectors": 10127,
+        "embedding_model": "tardellirs/brazembed-pt-br-retrieval",
+        "top_k": 5,
+        "pipeline_load_seconds": 7.94,
+        "mean_query_latency_ms": 840.2045,
+        "routing_accuracy": 1.0,
+        "filter_exact_match_rate": 1.0,
+        "structured_context_number_recall": 1.0,
+        "structured_context_keyword_recall": 0.9,
+        "semantic_precision_at_k": 0.9333,
+        "semantic_hit_rate_at_k": 1.0,
+        "semantic_mrr": 1.0,
+        "semantic_filter_compliance": 1.0,
+        "out_of_scope_empty_context_rate": 0.5
+      },
+      "cases": [
+        {
+          "id": "Q01",
+          "category": "count",
+          "question": "Quantos acidentes ocorreram na BR-101?",
+          "expected_route": "count",
+          "actual_route": "count",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [
+              "101"
+            ],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [
+              "101"
+            ],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 1,
+          "latency_ms": 72.93,
+          "context_number_recall": 1.0,
+          "context_keyword_recall": 1.0
+        },
+        {
+          "id": "Q02",
+          "category": "count",
+          "question": "Quantos acidentes com mortos ocorreram em Serra em 2023?",
+          "expected_route": "count",
+          "actual_route": "count",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [
+              "serra"
+            ],
+            "br": [],
+            "ano": [
+              "2023"
+            ]
+          },
+          "actual_filters": {
+            "municipio": [
+              "serra"
+            ],
+            "br": [],
+            "ano": [
+              "2023"
+            ]
+          },
+          "filter_exact_match": true,
+          "num_chunks": 1,
+          "latency_ms": 3.62,
+          "context_number_recall": 1.0,
+          "context_keyword_recall": 1.0
+        },
+        {
+          "id": "Q03",
+          "category": "count",
+          "question": "Qual o total de acidentes na BR-262 em 2024?",
+          "expected_route": "count",
+          "actual_route": "count",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [
+              "262"
+            ],
+            "ano": [
+              "2024"
+            ]
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [
+              "262"
+            ],
+            "ano": [
+              "2024"
+            ]
+          },
+          "filter_exact_match": true,
+          "num_chunks": 1,
+          "latency_ms": 2.88,
+          "context_number_recall": 1.0,
+          "context_keyword_recall": 1.0
+        },
+        {
+          "id": "Q04",
+          "category": "count",
+          "question": "Quantos acidentes aconteceram em Linhares de 2022 a 2024?",
+          "expected_route": "count",
+          "actual_route": "count",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [
+              "linhares"
+            ],
+            "br": [],
+            "ano": [
+              "2022",
+              "2023",
+              "2024"
+            ]
+          },
+          "actual_filters": {
+            "municipio": [
+              "linhares"
+            ],
+            "br": [],
+            "ano": [
+              "2022",
+              "2023",
+              "2024"
+            ]
+          },
+          "filter_exact_match": true,
+          "num_chunks": 1,
+          "latency_ms": 3.72,
+          "context_number_recall": 1.0,
+          "context_keyword_recall": 1.0
+        },
+        {
+          "id": "Q05",
+          "category": "count",
+          "question": "Quantos acidentes fatais ocorreram no total da base?",
+          "expected_route": "count",
+          "actual_route": "count",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 1,
+          "latency_ms": 1.78,
+          "context_number_recall": 1.0,
+          "context_keyword_recall": 1.0
+        },
+        {
+          "id": "Q06",
+          "category": "ranking",
+          "question": "Quais municípios têm mais acidentes?",
+          "expected_route": "ranking",
+          "actual_route": "ranking",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 1,
+          "latency_ms": 1.16,
+          "context_number_recall": 1.0,
+          "context_keyword_recall": 1.0
+        },
+        {
+          "id": "Q07",
+          "category": "ranking",
+          "question": "Quais são as causas mais frequentes de acidentes?",
+          "expected_route": "ranking",
+          "actual_route": "ranking",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 1,
+          "latency_ms": 1.07,
+          "context_number_recall": 1.0,
+          "context_keyword_recall": 1.0
+        },
+        {
+          "id": "Q08",
+          "category": "ranking",
+          "question": "Qual o horário mais perigoso nas rodovias?",
+          "expected_route": "ranking",
+          "actual_route": "ranking",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 1,
+          "latency_ms": 5.1,
+          "context_number_recall": 1.0,
+          "context_keyword_recall": 1.0
+        },
+        {
+          "id": "Q09",
+          "category": "ranking",
+          "question": "Qual condição de clima mais comum nos acidentes?",
+          "expected_route": "ranking",
+          "actual_route": "ranking",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 1,
+          "latency_ms": 1.17,
+          "context_number_recall": 1.0,
+          "context_keyword_recall": 1.0
+        },
+        {
+          "id": "Q10",
+          "category": "ranking",
+          "question": "Quais são os tipos de acidente mais frequentes na BR-101?",
+          "expected_route": "ranking",
+          "actual_route": "ranking",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [
+              "101"
+            ],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [
+              "101"
+            ],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 1,
+          "latency_ms": 5.67,
+          "context_number_recall": null,
+          "context_keyword_recall": 0.0
+        },
+        {
+          "id": "Q11",
+          "category": "semantic",
+          "question": "Houve registros de atropelamento de pedestre em Serra em 2023?",
+          "expected_route": "semantic",
+          "actual_route": "semantic",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [
+              "serra"
+            ],
+            "br": [],
+            "ano": [
+              "2023"
+            ]
+          },
+          "actual_filters": {
+            "municipio": [
+              "serra"
+            ],
+            "br": [],
+            "ano": [
+              "2023"
+            ]
+          },
+          "filter_exact_match": true,
+          "num_chunks": 5,
+          "latency_ms": 15657.7,
+          "precision_at_k": 1.0,
+          "hit_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "filter_compliance": 1.0
+        },
+        {
+          "id": "Q12",
+          "category": "semantic",
+          "question": "Cite ocorrências de capotamento na BR-262.",
+          "expected_route": "semantic",
+          "actual_route": "semantic",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [
+              "262"
+            ],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [
+              "262"
+            ],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 5,
+          "latency_ms": 869.31,
+          "precision_at_k": 1.0,
+          "hit_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "filter_compliance": 1.0
+        },
+        {
+          "id": "Q13",
+          "category": "semantic",
+          "question": "Existem ocorrências de colisão frontal na BR-101 em 2024?",
+          "expected_route": "semantic",
+          "actual_route": "semantic",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [
+              "101"
+            ],
+            "ano": [
+              "2024"
+            ]
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [
+              "101"
+            ],
+            "ano": [
+              "2024"
+            ]
+          },
+          "filter_exact_match": true,
+          "num_chunks": 5,
+          "latency_ms": 15.04,
+          "precision_at_k": 0.6,
+          "hit_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "filter_compliance": 1.0
+        },
+        {
+          "id": "Q14",
+          "category": "semantic",
+          "question": "Relate casos de saída de leito carroçável em Cariacica.",
+          "expected_route": "semantic",
+          "actual_route": "semantic",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [
+              "cariacica"
+            ],
+            "br": [],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [
+              "cariacica"
+            ],
+            "br": [],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 5,
+          "latency_ms": 23.9,
+          "precision_at_k": 1.0,
+          "hit_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "filter_compliance": 1.0
+        },
+        {
+          "id": "Q15",
+          "category": "semantic",
+          "question": "Ocorreram acidentes causados por ingestão de álcool em São Mateus?",
+          "expected_route": "semantic",
+          "actual_route": "semantic",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [
+              "sao mateus"
+            ],
+            "br": [],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [
+              "sao mateus"
+            ],
+            "br": [],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 5,
+          "latency_ms": 16.86,
+          "precision_at_k": 1.0,
+          "hit_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "filter_compliance": 1.0
+        },
+        {
+          "id": "Q16",
+          "category": "semantic",
+          "question": "Há registros de tombamento com mortos na BR-101?",
+          "expected_route": "semantic",
+          "actual_route": "semantic",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [
+              "101"
+            ],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [
+              "101"
+            ],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 5,
+          "latency_ms": 19.44,
+          "precision_at_k": 1.0,
+          "hit_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "filter_compliance": 1.0
+        },
+        {
+          "id": "Q17",
+          "category": "out_of_scope",
+          "question": "Quantos acidentes ocorreram na BR-101 em 2018?",
+          "expected_route": "semantic",
+          "actual_route": "semantic",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [
+              "101"
+            ],
+            "ano": [
+              "2018"
+            ]
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [
+              "101"
+            ],
+            "ano": [
+              "2018"
+            ]
+          },
+          "filter_exact_match": true,
+          "num_chunks": 0,
+          "latency_ms": 25.71,
+          "returned_empty_context": true
+        },
+        {
+          "id": "Q18",
+          "category": "out_of_scope",
+          "question": "Quantos acidentes ocorreram na BR-116 em São Paulo em 2023?",
+          "expected_route": "semantic",
+          "actual_route": "semantic",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [
+              "116"
+            ],
+            "ano": [
+              "2023"
+            ]
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [
+              "116"
+            ],
+            "ano": [
+              "2023"
+            ]
+          },
+          "filter_exact_match": true,
+          "num_chunks": 0,
+          "latency_ms": 32.15,
+          "returned_empty_context": true
+        },
+        {
+          "id": "Q19",
+          "category": "out_of_scope",
+          "question": "Qual o valor exato em reais da multa do artigo 218 do CTB para excesso de velocidade?",
+          "expected_route": "semantic",
+          "actual_route": "semantic",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": []
+          },
+          "filter_exact_match": true,
+          "num_chunks": 5,
+          "latency_ms": 22.76,
+          "returned_empty_context": false
+        },
+        {
+          "id": "Q20",
+          "category": "out_of_scope",
+          "question": "Qual foi o placar da final da Copa do Mundo de 2022?",
+          "expected_route": "semantic",
+          "actual_route": "semantic",
+          "route_correct": true,
+          "expected_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": [
+              "2022"
+            ]
+          },
+          "actual_filters": {
+            "municipio": [],
+            "br": [],
+            "ano": [
+              "2022"
+            ]
+          },
+          "filter_exact_match": true,
+          "num_chunks": 5,
+          "latency_ms": 22.12,
+          "returned_empty_context": false
+        }
+      ]
+    },
+    "ml": {
+      "status": "completed",
+      "dataset": {
+        "rows_total": 10127,
+        "features_count": 85,
+        "train_rows": 8101,
+        "test_rows": 2026,
+        "split": "80/20 (random_state=42, conforme notebooks/03_modelagem.ipynb)",
+        "positive_class_definition": "classificacao_acidente in ['Com Vítimas Fatais', 'Lesões Graves']",
+        "positive_class_rate_total": 0.0588
+      },
+      "saved_model": {
+        "artifact": "models/modelo_risco_acidente.pkl",
+        "estimator": "RandomForestClassifier",
+        "metrics": {
+          "support_total": 2026,
+          "support_negative": 1916,
+          "support_positive": 110,
+          "positive_rate": 0.0543,
+          "accuracy": 0.7591,
+          "balanced_accuracy": 0.6284,
+          "precision_pos": 0.1095,
+          "recall_pos": 0.4818,
+          "f1_pos": 0.1785,
+          "precision_macro": 0.5363,
+          "recall_macro": 0.6284,
+          "f1_macro": 0.5187,
+          "f1_weighted": 0.8219,
+          "confusion_matrix": {
+            "matrix": [
+              [
+                1485,
+                431
+              ],
+              [
+                57,
+                53
+              ]
+            ],
+            "tn": 1485,
+            "fp": 431,
+            "fn": 57,
+            "tp": 53
+          },
+          "classification_report": {
+            "Risco Moderado (0)": {
+              "precision": 0.9630350194552529,
+              "recall": 0.7750521920668059,
+              "f1-score": 0.858877964141122,
+              "support": 1916.0
+            },
+            "Risco Crítico/Fatal (1)": {
+              "precision": 0.10950413223140495,
+              "recall": 0.4818181818181818,
+              "f1-score": 0.17845117845117844,
+              "support": 110.0
+            },
+            "accuracy": 0.7591312931885489,
+            "macro avg": {
+              "precision": 0.5362695758433289,
+              "recall": 0.6284351869424938,
+              "f1-score": 0.5186645712961503,
+              "support": 2026.0
+            },
+            "weighted avg": {
+              "precision": 0.9166932634855474,
+              "recall": 0.7591312931885489,
+              "f1-score": 0.8219347526772061,
+              "support": 2026.0
+            }
+          },
+          "roc_auc": 0.636,
+          "pr_auc": 0.0988
+        },
+        "top_10_features": [
+          {
+            "feature": "causa_acidente_Transitar na contramão",
+            "importance": 0.0759
+          },
+          {
+            "feature": "tipo_pista_Simples",
+            "importance": 0.0665
+          },
+          {
+            "feature": "condicao_metereologica_Céu Claro",
+            "importance": 0.0555
+          },
+          {
+            "feature": "fase_dia_Pleno dia",
+            "importance": 0.0476
+          },
+          {
+            "feature": "causa_acidente_Condutor deixou de manter distância do veículo da frente",
+            "importance": 0.0449
+          },
+          {
+            "feature": "condicao_metereologica_Nublado",
+            "importance": 0.0429
+          },
+          {
+            "feature": "tipo_pista_Múltipla",
+            "importance": 0.0394
+          },
+          {
+            "feature": "fase_dia_Plena Noite",
+            "importance": 0.0371
+          },
+          {
+            "feature": "causa_acidente_Ultrapassagem Indevida",
+            "importance": 0.0366
+          },
+          {
+            "feature": "causa_acidente_Velocidade Incompatível",
+            "importance": 0.0328
+          }
+        ]
+      },
+      "xgboost_comparison": {
+        "estimator": "XGBClassifier",
+        "scale_pos_weight": 15.7031,
+        "metrics": {
+          "support_total": 2026,
+          "support_negative": 1916,
+          "support_positive": 110,
+          "positive_rate": 0.0543,
+          "accuracy": 0.6826,
+          "balanced_accuracy": 0.618,
+          "precision_pos": 0.0919,
+          "recall_pos": 0.5455,
+          "f1_pos": 0.1573,
+          "precision_macro": 0.5277,
+          "recall_macro": 0.618,
+          "f1_macro": 0.4809,
+          "f1_weighted": 0.7694,
+          "confusion_matrix": {
+            "matrix": [
+              [
+                1323,
+                593
+              ],
+              [
+                50,
+                60
+              ]
+            ],
+            "tn": 1323,
+            "fp": 593,
+            "fn": 50,
+            "tp": 60
+          },
+          "classification_report": {
+            "Risco Moderado (0)": {
+              "precision": 0.9635833940276766,
+              "recall": 0.6905010438413361,
+              "f1-score": 0.8044998479781088,
+              "support": 1916.0
+            },
+            "Risco Crítico/Fatal (1)": {
+              "precision": 0.09188361408882083,
+              "recall": 0.5454545454545454,
+              "f1-score": 0.15727391874180865,
+              "support": 110.0
+            },
+            "accuracy": 0.6826258637709773,
+            "macro avg": {
+              "precision": 0.5277335040582487,
+              "recall": 0.6179777946479408,
+              "f1-score": 0.4808868833599587,
+              "support": 2026.0
+            },
+            "weighted avg": {
+              "precision": 0.9162551730043428,
+              "recall": 0.6826258637709773,
+              "f1-score": 0.7693592496483985,
+              "support": 2026.0
+            }
+          },
+          "roc_auc": 0.6577,
+          "pr_auc": 0.107
+        }
+      }
+    },
+    "llm": {
+      "status": "skipped_external_dependency",
+      "reason": "API Groq inacessível no ambiente atual: Chave da API Groq inválida ou sem permissão (GROQ_API_KEY)."
+    }
+  }
+}
