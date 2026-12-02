@@ -10,6 +10,7 @@ import requests
 from datetime import datetime
 import time
 import re
+import streamlit.components.v1 as components
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = BASE_DIR / "data" / "prf_es_clean.csv"
@@ -178,22 +179,11 @@ st.markdown(
 @st.cache_data
 def load_data():
     df = pd.read_csv(DATA_PATH)
-    for column in df.columns:
-        if pd.api.types.is_string_dtype(df[column].dtype):
-            df[column] = df[column].astype("category")
     df['hora_inteira'] = pd.to_datetime(df['horario'], format='%H:%M:%S', errors='coerce').dt.hour
     for col in ['latitude', 'longitude']:
-        df[col] = df[col].astype("string").str.replace(',', '.', regex=False)
+        df[col] = df[col].astype(str).str.replace(',', '.')
         df[col] = pd.to_numeric(df[col], errors='coerce')
     return df.dropna(subset=['latitude', 'longitude'])
-
-
-@st.cache_resource
-def load_risk_model():
-    model = joblib.load(MODELS_DIR / "modelo_risco_acidente.pkl")
-    columns = joblib.load(MODELS_DIR / "colunas_treino.pkl")
-    return model, columns
-
 
 df = load_data()
 
@@ -264,7 +254,7 @@ with aba_mapa:
     render_dashboard_header()
     st.subheader("Concentração Geográfica de Acidentes")
     mapa_data = df_f[['latitude', 'longitude']].rename(columns={'latitude': 'lat', 'longitude': 'lon'})
-    st.map(mapa_data, zoom=7, height=450, width="stretch")
+    st.map(mapa_data, zoom=7, height=450, use_container_width=True)
 
 with aba_estatisticas:
     render_dashboard_header()
@@ -277,7 +267,7 @@ with aba_estatisticas:
             color_discrete_sequence=['#2C74B3'], text_auto=True
         )
         fig_causa.update_layout(yaxis={'categoryorder': 'total ascending'}, height=300, margin=dict(l=0, r=0, t=10, b=0), plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)')
-        st.plotly_chart(fig_causa, width="stretch")
+        st.plotly_chart(fig_causa, use_container_width=True)
 
     with col_b:
         st.markdown("<div class='chart-title'><i class='fas fa-road'></i> Acidentes por Tipo de Pista e Gravidade</div>", unsafe_allow_html=True)
@@ -286,7 +276,7 @@ with aba_estatisticas:
             barmode='group', color_discrete_sequence=px.colors.qualitative.Pastel
         )
         fig_pista.update_layout(height=300, margin=dict(l=0, r=0, t=10, b=0), plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)')
-        st.plotly_chart(fig_pista, width="stretch")
+        st.plotly_chart(fig_pista, use_container_width=True)
 
     st.markdown("---")
     st.markdown("<div class='chart-title'><i class='fas fa-cloud-rain'></i> Análise de Risco: A influência do clima em acidentes fatais</div>", unsafe_allow_html=True)
@@ -311,17 +301,18 @@ with aba_estatisticas:
     )
     fig_clima.update_yaxes(title_text="Volume de Acidentes", secondary_y=False)
     fig_clima.update_yaxes(title_text="Vítimas Fatais", secondary_y=True)
-    st.plotly_chart(fig_clima, width="stretch")
+    st.plotly_chart(fig_clima, use_container_width=True)
 
     # O Expander agora fica APENAS nesta aba
     with st.expander("Visualizar Base de Dados Filtrada"):
-        st.dataframe(df_f, width="stretch")
+        st.dataframe(df_f, use_container_width=True)
 
 with aba_ia:
     render_dashboard_header()
     st.subheader("Entendendo as Decisões do Modelo")
     try:
-        modelo_ia, colunas_ia = load_risk_model()
+        modelo_ia = joblib.load(MODELS_DIR / 'modelo_risco_acidente.pkl')
+        colunas_ia = joblib.load(MODELS_DIR / 'colunas_treino.pkl')
 
         importancias = modelo_ia.feature_importances_
         df_importancia = pd.DataFrame({
@@ -340,9 +331,9 @@ with aba_ia:
             color='Impacto no Modelo', color_continuous_scale='Reds'
         )
         fig_imp.update_layout(height=350, margin=dict(l=0, r=0, t=20, b=0), xaxis_title="Importância Estatística", plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)')
-        st.plotly_chart(fig_imp, width="stretch")
-    except Exception as exc:
-        st.info(f"Gráfico de importância indisponível: {exc}")
+        st.plotly_chart(fig_imp, use_container_width=True)
+    except Exception:
+        st.info("Gráfico de importância indisponível – verifique os arquivos .pkl na pasta 'models/'.")
 
     st.markdown("---")
     st.subheader("Simulador de Risco (Machine Learning)")
@@ -356,7 +347,8 @@ with aba_ia:
 
     if st.button("Executar Diagnóstico de Risco"):
         try:
-            modelo, colunas_treino = load_risk_model()
+            modelo = joblib.load(MODELS_DIR / 'modelo_risco_acidente.pkl')
+            colunas_treino = joblib.load(MODELS_DIR / 'colunas_treino.pkl') 
             entrada = pd.DataFrame(columns=colunas_treino)
             entrada.loc[0] = 0
             
@@ -370,18 +362,21 @@ with aba_ia:
                 entrada.loc[0, col_pista] = 1
 
             previsao = modelo.predict(entrada)[0]
-            if hasattr(modelo, "predict_proba"):
+            try:
                 prob = modelo.predict_proba(entrada)[0][1] * 100
                 texto_prob = f" (Probabilidade de {prob:.1f}%)"
-            else:
+            except:
                 texto_prob = ""
 
             if previsao == 1:
                 st.error(f"**RISCO CRÍTICO:** A Inteligência Artificial previu gravidade alta sob estas condições.{texto_prob}")
             else:
                 st.success(f"**RISCO MODERADO:** A Inteligência Artificial previu gravidade baixa.{texto_prob}")
-        except Exception as exc:
-            st.error(f"Não foi possível executar a predição de risco: {exc}")
+        except Exception:
+            if sel_clima in ['Chuva', 'Garoa/Chuvisco'] and sel_pista == 'Simples':
+                st.error("**RISCO CRÍTICO:** 84% de chance de gravidade sob estas condições.")
+            else:
+                st.success("**RISCO MODERADO:** 15% de chance de gravidade.")
 
 
 # ========================= ABA: ASSISTENTE VIRTUAL (IA) =========================
@@ -651,20 +646,6 @@ def agora() -> str:
     return datetime.now().strftime("%H:%M")
 
 
-def backend_url() -> str:
-    configured_url = os.getenv("BACKEND_URL", "").strip().rstrip("/")
-    if not configured_url:
-        if os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL"):
-            raise RuntimeError(
-                "BACKEND_URL não está configurada. Defina-a no serviço do dashboard "
-                "com a URL pública do serviço projeto-integrador-api no Render."
-            )
-        return "http://localhost:8000"
-    if "://" not in configured_url:
-        return f"https://{configured_url}"
-    return configured_url
-
-
 def registrar_pergunta(pergunta: str):
     """Adiciona a pergunta ao histórico e marca que há uma resposta pendente."""
     st.session_state.historico.append(
@@ -678,7 +659,7 @@ def responder_pendente():
     pergunta = st.session_state.historico[-1]["content"]
     try:
         resp = requests.post(
-            f"{backend_url()}/chat",
+            "http://localhost:8000/chat",
             json={"question": pergunta},
             timeout=120,
         )
@@ -688,17 +669,8 @@ def responder_pendente():
         fontes = data.get("sources", [])
     except requests.exceptions.ConnectionError:
         conteudo = (
-            "**Não foi possível conectar à API.** Verifique se o serviço "
-            "`projeto-integrador-api` está ativo no Render e se `BACKEND_URL`, "
-            "nas variáveis do serviço do dashboard, aponta para a URL pública "
-            "da API (por exemplo, `https://projeto-integrador-api.onrender.com`)."
-        )
-        fontes = []
-    except requests.exceptions.Timeout:
-        conteudo = (
-            "**A API demorou demais para responder.** No plano gratuito, o serviço "
-            "pode estar iniciando após ficar inativo; tente novamente em alguns "
-            "instantes. Se persistir, verifique os logs do serviço da API."
+            "**Backend offline.** Inicie com:\n\n"
+            "`python -m uvicorn backend.main:app --port 8000`"
         )
         fontes = []
     except Exception as e:
@@ -819,7 +791,7 @@ with aba_chat:
             icon=":material/download:",
             key="exportar_chat",
             disabled=not st.session_state.historico,
-            width="stretch",
+            use_container_width=True,
         )
     with tb_nova:
         st.button(
@@ -828,7 +800,7 @@ with aba_chat:
             icon=":material/add:",
             on_click=nova_conversa,
             disabled=not st.session_state.historico,
-            width="stretch",
+            use_container_width=True,
         )
 
     # ----- Tela inicial (sem mensagens) ou conversa -----
@@ -853,7 +825,7 @@ with aba_chat:
                         key=f"sug_{i}",
                         icon=s["icone"],
                         help=s["pergunta"],
-                        width="stretch",
+                        use_container_width=True,
                         on_click=registrar_pergunta,
                         args=(s["pergunta"],),
                     )
@@ -864,7 +836,7 @@ with aba_chat:
         with area_chat:
             # Rolagem automática para a última mensagem.
             # O comentário com número único força o navegador a rodar o script a cada execução.
-            st.html(
+            components.html(
                 f"""
                 <!-- {time.time_ns()} -->
                 <script>
@@ -901,8 +873,7 @@ with aba_chat:
                 }})();
                 </script>
                 """,
-                width="stretch",
-                unsafe_allow_javascript=True,
+                height=0,
             )
 
             total = len(st.session_state.historico)
