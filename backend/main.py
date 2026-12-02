@@ -8,8 +8,6 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-from .llm import LLMTimeoutError
-
 load_dotenv()
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -19,7 +17,7 @@ logger = logging.getLogger("backend")
 # ---------------------------------------------------------------------------
 # Integração com o componente de IA
 # ---------------------------------------------------------------------------
-from .rag import answer as responder, _get_pipeline
+from rag import answer as responder, _get_pipeline  # <-- ADICIONADO O _get_pipeline AQUI
 
 
 # ---------------------------------------------------------------------------
@@ -61,12 +59,9 @@ class HealthResponse(BaseModel):
 # ---------------------------------------------------------------------------
 @asynccontextmanager  # <-- ADICIONADO AQUI
 async def lifespan(app: FastAPI):
-    if os.getenv("RAG_PRELOAD", "false").lower() in {"1", "true", "yes"}:
-        logger.info("⏳ INICIANDO CARREGAMENTO DA IA. POR FAVOR, AGUARDE...")
-        _get_pipeline()
-        logger.info("✅ MODELO CARREGADO! PRONTO PARA PERGUNTAS.")
-    else:
-        logger.info("Carregamento do RAG adiado até a primeira consulta.")
+    logger.info("⏳ INICIANDO CARREGAMENTO DA IA. POR FAVOR, AGUARDE...")
+    _get_pipeline()  # Força o RAG a carregar tudo AGORA
+    logger.info("✅ MODELO CARREGADO! PRONTO PARA PERGUNTAS.")
     yield
 
 
@@ -81,22 +76,9 @@ app = FastAPI(
     lifespan=lifespan  # <-- ADICIONADO AQUI
 )
 
-def _normalize_origin(origin: str) -> str:
-    origin = origin.strip().rstrip("/")
-    if origin == "*" or "://" in origin:
-        return origin
-    return f"https://{origin}"
-
-
-cors_origins = [
-    _normalize_origin(origin)
-    for origin in os.getenv("CORS_ORIGINS", "*").split(",")
-    if origin.strip()
-]
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=cors_origins,
+    allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -126,31 +108,20 @@ def health() -> HealthResponse:
     responses={
         422: {"description": "Pergunta ausente ou vazia."},
         502: {"description": "Falha no componente de IA ou resposta vazia."},
-        504: {"description": "A consulta à API do modelo excedeu o tempo limite."},
     },
 )
 def chat(payload: ChatRequest) -> ChatResponse:
     try:
         result = responder(payload.question)
-        if not isinstance(result, dict):
-            raise RuntimeError("O componente RAG retornou um formato inválido.")
-
-        answer_text = result.get("resposta")
-        sources = result.get("fontes", [])
-        if not isinstance(answer_text, str) or not isinstance(sources, list):
-            raise RuntimeError("O componente RAG retornou um formato inválido.")
-        if not all(isinstance(source, str) for source in sources):
-            raise RuntimeError("O componente RAG retornou fontes em formato inválido.")
-        answer_text = answer_text.strip()
-    except LLMTimeoutError as exc:
-        logger.warning("Tempo limite excedido ao processar /chat: %s", exc)
-        raise HTTPException(status_code=504, detail=str(exc)) from exc
     except RuntimeError as exc:
         logger.exception("Falha ao processar /chat")
         raise HTTPException(status_code=502, detail=f"Erro no componente de IA: {exc}") from exc
     except Exception as exc:
         logger.exception("Erro inesperado em /chat")
         raise HTTPException(status_code=500, detail="Erro interno ao processar a pergunta.") from exc
+
+    answer_text = str(result.get("resposta", "")).strip()
+    sources = list(result.get("fontes") or [])
 
     if not answer_text:
         raise HTTPException(
