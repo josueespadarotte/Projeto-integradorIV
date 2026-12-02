@@ -890,7 +890,7 @@ def responder_pendente():
     pergunta = st.session_state.historico[-1]["content"]
     try:
         resp = requests.post(
-            "http://localhost:8000/chat",
+            CHAT_ENDPOINT,
             json={"question": pergunta},
             timeout=120,
         )
@@ -905,7 +905,7 @@ def responder_pendente():
         )
         fontes = []
     except Exception as e:
-        conteudo = f"Ocorreu um erro ao processar a pergunta: `{e}`"
+        print(f"[ERRO CHAT] URL={CHAT_ENDPOINT} | Erro={type(e).__name__}: {e}")
         fontes = []
 
     st.session_state.historico.append(
