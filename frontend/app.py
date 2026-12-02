@@ -888,6 +888,9 @@ def registrar_pergunta(pergunta: str):
 def responder_pendente():
     """Consulta o backend para a última pergunta e salva a resposta."""
     pergunta = st.session_state.historico[-1]["content"]
+    conteudo = "Não foi possível obter uma resposta do servidor."
+    fontes = []
+
     try:
         resp = requests.post(
             CHAT_ENDPOINT,
@@ -903,10 +906,9 @@ def responder_pendente():
             "**Backend offline.** Inicie com:\n\n"
             "`python -m uvicorn backend.main:app --port 8000`"
         )
-        fontes = []
     except Exception as e:
         print(f"[ERRO CHAT] URL={CHAT_ENDPOINT} | Erro={type(e).__name__}: {e}")
-        fontes = []
+        conteudo = f"Erro ao consultar o assistente ({type(e).__name__}). Tente novamente em instantes."
 
     st.session_state.historico.append(
         {
@@ -918,8 +920,6 @@ def responder_pendente():
         }
     )
     st.session_state.pendente = False
-
-
 def nova_conversa():
     """Limpa o histórico e o estado de feedback."""
     st.session_state.historico = []
