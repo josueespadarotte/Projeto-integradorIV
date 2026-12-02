@@ -1,3 +1,19 @@
--r requirements-backend.txt
--r requirements-frontend.txt
--r requirements-dev.txt
+pandas
+streamlit
+matplotlib
+seaborn
+plotly
+scikit-learn
+xgboost
+joblib
+fastapi
+uvicorn[standard]
+python-dotenv
+pydantic
+httpx
+sentence-transformers
+faiss-cpu
+langchain-text-splitters
+groq
+requests
+pytest

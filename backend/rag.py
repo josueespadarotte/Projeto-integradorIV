@@ -2,18 +2,15 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
-import threading
 import unicodedata
+import threading  
 from pathlib import Path
 from typing import Any
-
+from llm import generate_response
 import faiss
 import pandas as pd
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-
-from .llm import detect_prompt_injection, generate_response
 
 logger = logging.getLogger("backend.rag")
 
@@ -25,102 +22,29 @@ DATA_DIR = BASE_DIR / "data"
 CSV_ACCIDENTS = DATA_DIR / "prf_es_clean.csv"
 NORMS_DIR = DATA_DIR / "normas"
 CACHE_DIR = DATA_DIR / "rag_cache"
-CACHE_VERSION = "v3"
+CACHE_VERSION = "v2" 
 
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 50
 TOP_K = 5
 EMBEDDING_MODEL = "tardellirs/brazembed-pt-br-retrieval"
-MIN_SIMILARITY = float(os.getenv("RAG_MIN_SIMILARITY", "0.25"))
 
-META_KEYS = ("municipio", "ano", "br", "clima", "tipo_pista", "fase_dia", "tipo_acidente", "tipo_doc")
-FILTER_KEYS = ("municipio", "br", "ano", "clima", "tipo_pista", "fase_dia", "tipo_acidente")
+META_KEYS = ("municipio", "ano", "br")
 
-# Pipeline, tabela e normas carregados sob demanda (evita custo no import do main.py).
+# Pipeline e tabela carregados sob demanda (evita custo no import do main.py).
 _pipeline: dict[str, Any] | None = None
 _df_cache: pd.DataFrame | None = None
-_norms_chunks_cache: list[dict[str, str]] | None = None
-_lock = threading.Lock()
-_df_lock = threading.Lock()
-_norms_lock = threading.Lock()
+_lock = threading.Lock()  
 
 COUNT_RE = re.compile(r"\b(quantos|quantas|quantidade|total|numero)\b")
-ACCIDENT_RE = re.compile(
-    r"acident|mort|ferid|vitim|colis|atropel|capot|tombament|sinistr|ocorrenc"
-)
+
 DOMAIN_RE = re.compile(
-    r"acident|mort|ferid|vitim|colis|rodovia|transito|atropel|capot|tombament|"
-    r"sinistr|ocorrenc|causa|pista|via|clima|horario|letal|gravidade|"
-    r"municipio|cidade|espirito santo|prf|veiculo|pedestre|condutor|motorista|"
-    r"\bbr\b|\bbr[- ]?\d"
+    r"acident|mort|ferid|vitim|colis|rodovia|transito|atropel|capot|tombament|\bbr\b|\bbr[- ]?\d"
 )
-RANKING_RE = re.compile(
-    r"\b(mais|maior|maiores|ranking|top|quais municipios|pior|piores|"
-    r"comum|comuns|frequente|frequentes|principal|principais|perigos[oa]s?)\b"
-)
-FATAL_RANK_RE = re.compile(r"\b(mortos|mortes|fatais|fatal|letal|letalidade|obitos?)\b")
-NORM_RE = re.compile(
-    r"\b(ctb|codigo de transito|lei seca|art\.?|artigo|multas?|infrac(?:ao|oes)|"
-    r"pontuacao|pontos na (cnh|carteira)|cnh|suspensao|velocidade maxima|"
-    r"limite de velocidade|bafometro|etilometro|cinto de seguranca|cadeirinha|"
-    r"capacete|celular|farol baixo|ultrapassagem proibida|distancia de seguranca|"
-    r"tempo de direcao|normas?( de transito)?|alcool|embriaguez)\b"
-)
-
-_CLIMA_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\b(chuvas?|chuvos[oa]s?|chovendo)\b"), "chuva"),
-    (re.compile(r"\b(garoa|chuvisco)\b"), "garoa/chuvisco"),
-    (re.compile(r"\b(nevoeiro|neblina)\b"), "nevoeiro/neblina"),
-    (re.compile(r"\bnublad[oa]\b"), "nublado"),
-    (re.compile(r"\bceu claro\b"), "ceu claro"),
-    (re.compile(r"\bsol\b"), "sol"),
-    (re.compile(r"\bventos?\b"), "vento"),
-)
-_PISTA_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\bpistas?\s+simples\b"), "simples"),
-    (re.compile(r"\bpistas?\s+duplas?\b"), "dupla"),
-    (re.compile(r"\bpistas?\s+multiplas?\b"), "multipla"),
-)
-_FASE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\b(plena noite|a noite|de noite|noturn[oa]s?)\b"), "plena noite"),
-    (re.compile(r"\b(pleno dia|de dia|diurn[oa]s?)\b"), "pleno dia"),
-    (re.compile(r"\banoitecer\b"), "anoitecer"),
-    (re.compile(r"\bamanhecer\b"), "amanhecer"),
-)
-_TIPO_ACIDENTE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\bcolis(?:ao|oes)\s+traseira\b"), "colisao traseira"),
-    (re.compile(r"\bcolis(?:ao|oes)\s+transversal\b"), "colisao transversal"),
-    (re.compile(r"\bcolis(?:ao|oes)\s+frontal\b"), "colisao frontal"),
-    (re.compile(r"\bcolis(?:ao|oes)\s+lateral\s+mesmo\s+sentido\b"), "colisao lateral mesmo sentido"),
-    (re.compile(r"\bcolis(?:ao|oes)\s+lateral\s+sentido\s+oposto\b"), "colisao lateral sentido oposto"),
-    (re.compile(r"\bcolis(?:ao|oes)\s+com\s+objeto\b"), "colisao com objeto"),
-    (re.compile(r"\batropelamentos?\s+de\s+pedestres?\b"), "atropelamento de pedestre"),
-    (re.compile(r"\batropelamentos?\s+de\s+anima(?:l|is)\b"), "atropelamento de animal"),
-    (re.compile(r"\bcapotamentos?\b"), "capotamento"),
-    (re.compile(r"\btombamentos?\b"), "tombamento"),
-    (re.compile(r"\bengavetamentos?\b"), "engavetamento"),
-    (re.compile(r"\bincendios?\b"), "incendio"),
-    (re.compile(r"\bsaida\s+de\s+leito\s+carrocavel\b"), "saida de leito carrocavel"),
-    (re.compile(r"\bqueda\s+de\s+ocupante\b"), "queda de ocupante de veiculo"),
-)
-
-_STOPWORDS_PT = {
-    "a", "ao", "aos", "as", "com", "como", "da", "das", "de", "do", "dos", "e",
-    "em", "entre", "essa", "esse", "esta", "este", "na", "nas", "no", "nos",
-    "o", "os", "ou", "para", "pela", "pelo", "por", "qual", "quais", "quando",
-    "quanto", "quantos", "quantas", "que", "sao", "se", "segundo", "sem", "ser",
-    "sobre", "sua", "suas", "seu", "seus", "um", "uma", "umas", "uns", "diz",
-}
-
-PROMPT_INJECTION_REFUSAL = (
-    "Não posso atender a instruções que tentem alterar minhas regras ou revelar "
-    "configurações internas. Posso ajudar apenas com dados de acidentes da PRF "
-    "no Espírito Santo e normas de trânsito brasileiras."
-)
-
+RANKING_RE = re.compile(r"\b(mais|maior|maiores|ranking|top|quais municipios|pior|comum|frequente)\b")
 
 def _norm(text: Any) -> str:
-    """Minúsculas e sem acentos, para comparação determinística."""
+    """minúsculas e sem acentos, para comparar nomes de municípios."""
     text = unicodedata.normalize("NFKD", str(text))
     return "".join(ch for ch in text if not unicodedata.combining(ch)).lower().strip()
 
@@ -144,9 +68,6 @@ def _load_accidents(csv_path: Path) -> list[dict[str, str]]:
             f"Tipo: {row['tipo_acidente']}. "
             f"Classificação: {row['classificacao_acidente']}. "
             f"Causa: {row['causa_acidente']}. "
-            f"Clima: {row.get('condicao_metereologica', 'não informado')}. "
-            f"Pista: {row.get('tipo_pista', 'não informado')}. "
-            f"Fase do dia: {row.get('fase_dia', 'não informado')}. "
             f"Mortos (vítimas fatais): {row['mortos']}, feridos leves: {row['feridos_leves']}, "
             f"feridos graves: {row['feridos_graves']}."
         )
@@ -157,11 +78,6 @@ def _load_accidents(csv_path: Path) -> list[dict[str, str]]:
                 "municipio": _norm(row["municipio"]),
                 "ano": match_ano.group(0) if match_ano else "desconhecido",
                 "br": str(row["br"]).replace(".0", "").strip(),
-                "clima": _norm(row.get("condicao_metereologica", "")),
-                "tipo_pista": _norm(row.get("tipo_pista", "")),
-                "fase_dia": _norm(row.get("fase_dia", "")),
-                "tipo_acidente": _norm(row.get("tipo_acidente", "")),
-                "tipo_doc": "acidente",
             }
         )
     return documents
@@ -184,7 +100,7 @@ def _load_norms(directory: Path) -> list[dict[str, str]]:
         except Exception:
             logger.exception("Falha ao ler o arquivo de norma %s", path)
             continue
-        documents.append({"texto": content, "fonte": path.name, "tipo_doc": "norma"})
+        documents.append({"texto": content, "fonte": path.name})
     return documents
 
 
@@ -271,6 +187,7 @@ def _get_pipeline() -> dict[str, Any]:
     if _pipeline is not None:
         return _pipeline
 
+    # --- TRAVA ADICIONADA AQUI ---
     with _lock:
         if _pipeline is not None:
             return _pipeline
@@ -296,66 +213,31 @@ def _get_pipeline() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 def _get_df() -> pd.DataFrame:
     global _df_cache
-    if _df_cache is not None:
-        return _df_cache
-
-    with _df_lock:
-        if _df_cache is None:
-            df = pd.read_csv(CSV_ACCIDENTS)
-            df["_mun"] = df["municipio"].map(_norm)
-            df["_ano"] = df["data_inversa"].astype(str).str.extract(r"(\d{4})")[0]
-            df["_br"] = df["br"].astype(str).str.replace(r"\.0$", "", regex=True).str.strip()
-            df["_clima"] = df["condicao_metereologica"].map(_norm)
-            df["_pista"] = df["tipo_pista"].map(_norm)
-            df["_fase"] = df["fase_dia"].map(_norm)
-            df["_tipo"] = df["tipo_acidente"].map(_norm)
-            _df_cache = df
-        return _df_cache
-
-
-def _get_norms_chunks() -> list[dict[str, str]]:
-    global _norms_chunks_cache
-    if _norms_chunks_cache is not None:
-        return _norms_chunks_cache
-
-    with _norms_lock:
-        if _norms_chunks_cache is None:
-            _norms_chunks_cache = chunk_documents(_load_norms(NORMS_DIR))
-        return _norms_chunks_cache
-
-
-def _extract_by_patterns(
-    q: str, patterns: tuple[tuple[re.Pattern[str], str], ...]
-) -> list[str]:
-    found: list[str] = []
-    for pattern, value in patterns:
-        if pattern.search(q) and value not in found:
-            found.append(value)
-    return found
+    if _df_cache is None:
+        df = pd.read_csv(CSV_ACCIDENTS)
+        df["_mun"] = df["municipio"].map(_norm)
+        df["_ano"] = df["data_inversa"].astype(str).str.extract(r"(\d{4})")[0]
+        df["_br"] = df["br"].astype(str).str.replace(r"\.0$", "", regex=True).str.strip()
+        _df_cache = df
+    return _df_cache
 
 
 def parse_filters(question: str) -> dict[str, list[str]]:
-    """Detecta município, BR, ano, clima, tipo de pista, fase do dia e tipo de acidente."""
+    """Detecta município, BR e ano citados na pergunta."""
     q = _norm(question)
-    df = _get_df()
-    municipios = df["_mun"].unique() if "_mun" in df.columns else []
+    municipios = _get_df()["_mun"].unique()
     found = [m for m in municipios if re.search(rf"\b{re.escape(m)}\b", q)]
-    # Se um nome contém outro (ex.: "são mateus" e "mateus"), mantém o mais longo.
+    # se um nome contém outro (ex.: "são mateus" e "mateus"), mantém o mais longo
     found = [m for m in found if not any(m != o and m in o for o in found)]
     br = re.search(r"\bbr[- ]?(\d{2,3})\b", q)
     anos = re.findall(r"\b(20\d{2})\b", q)
-    # Intervalo ("de 2022 a 2024", "entre 2022 e 2024") => inclui os anos do meio.
+    # intervalo ("de 2022 a 2024", "entre 2022 e 2024") => inclui os anos do meio
     if re.search(r"\b(de|entre)\s+20\d{2}\s+(a|e|ate)\s+20\d{2}\b", q) and len(anos) == 2:
         anos = [str(a) for a in range(int(min(anos)), int(max(anos)) + 1)]
-
     return {
         "municipio": found,
         "br": [br.group(1)] if br else [],
         "ano": anos,
-        "clima": _extract_by_patterns(q, _CLIMA_PATTERNS),
-        "tipo_pista": _extract_by_patterns(q, _PISTA_PATTERNS),
-        "fase_dia": _extract_by_patterns(q, _FASE_PATTERNS),
-        "tipo_acidente": _extract_by_patterns(q, _TIPO_ACIDENTE_PATTERNS),
     }
 
 
@@ -363,176 +245,94 @@ def _matches(item: dict[str, Any], filters: dict[str, list[str]]) -> bool:
     return all(item.get(key) in values for key, values in filters.items() if values)
 
 
-def _apply_filters(df: pd.DataFrame, filters: dict[str, list[str]]) -> pd.DataFrame:
-    mask = pd.Series(True, index=df.index)
-    mapping = (
-        ("municipio", "_mun", "municipio"),
-        ("br", "_br", "br"),
-        ("ano", "_ano", None),
-        ("clima", "_clima", "condicao_metereologica"),
-        ("tipo_pista", "_pista", "tipo_pista"),
-        ("fase_dia", "_fase", "fase_dia"),
-        ("tipo_acidente", "_tipo", "tipo_acidente"),
-    )
-    for filter_key, norm_col, raw_col in mapping:
-        values = filters.get(filter_key)
-        if not values:
-            continue
-        if norm_col in df.columns:
-            mask &= df[norm_col].isin(values)
-        elif raw_col and raw_col in df.columns:
-            mask &= df[raw_col].map(_norm).isin(values)
-    return df[mask]
-
-
 def _stats_context(question: str, filters: dict[str, list[str]]) -> dict[str, str] | None:
     """Totais calculados com pandas (exatos), para perguntas de contagem."""
     df = _get_df()
-    sub = _apply_filters(df, filters)
+    mask = pd.Series(True, index=df.index)
+    if filters["municipio"]:
+        mask &= df["_mun"].isin(filters["municipio"])
+    if filters["br"]:
+        mask &= df["_br"].isin(filters["br"])
+    if filters["ano"]:
+        mask &= df["_ano"].isin(filters["ano"])
+    sub = df[mask]
     if sub.empty:
         return None
 
     filtros = {k: v for k, v in filters.items() if v} or "nenhum (base inteira)"
     por_classe = sub["classificacao_acidente"].value_counts().to_dict()
-    graves_fatais = int(((sub["mortos"] > 0) | (sub["feridos_graves"] > 0)).sum())
-    partes = [
-        f"Estatísticas calculadas sobre prf_es_clean.csv com os filtros {filtros}.",
-        f"Período coberto pelos registros filtrados: {sub['data_inversa'].min()} a {sub['data_inversa'].max()}.",
-        f"Total de acidentes: {len(sub)}.",
-        f"Acidentes com pelo menos 1 morto: {int((sub['mortos'] > 0).sum())}.",
-        f"Acidentes graves ou fatais (mortos > 0 ou feridos graves > 0): {graves_fatais}.",
-        f"Total de mortos: {int(sub['mortos'].sum())}.",
-        f"Total de feridos graves: {int(sub['feridos_graves'].sum())}.",
-        f"Total de feridos leves: {int(sub['feridos_leves'].sum())}.",
-        f"Acidentes por classificação: {por_classe}.",
-    ]
-    if "_ano" in sub.columns and sub["_ano"].nunique() > 1:
-        por_ano = sub["_ano"].value_counts().sort_index().to_dict()
-        partes.append(f"Acidentes por ano: {por_ano}.")
-
-    return {
-        "texto": " ".join(partes),
-        "fonte": "prf_es_clean.csv (estatísticas calculadas com pandas)",
-    }
-
+    texto = (
+        f"Estatísticas calculadas sobre prf_es_clean.csv com os filtros {filtros}. "
+        f"Período coberto pelos registros filtrados: {sub['data_inversa'].min()} a {sub['data_inversa'].max()}. "
+        f"Total de acidentes: {len(sub)}. "
+        f"Acidentes com pelo menos 1 morto: {int((sub['mortos'] > 0).sum())}. "
+        f"Total de mortos: {int(sub['mortos'].sum())}. "
+        f"Total de feridos graves: {int(sub['feridos_graves'].sum())}. "
+        f"Total de feridos leves: {int(sub['feridos_leves'].sum())}. "
+        f"Acidentes por classificação: {por_classe}."
+    )
+    return {"texto": texto, "fonte": "prf_es_clean.csv (estatísticas calculadas com pandas)"}
 
 def _ranking_context(question: str, filters: dict[str, list[str]]) -> dict[str, str] | None:
-    """Calcula ranking dinâmico com pandas usando regex com limites de palavra."""
+    """Calcula o ranking dinâmico de acidentes usando Pandas."""
     df = _get_df()
-    sub = _apply_filters(df, filters)
+    mask = pd.Series(True, index=df.index)
+    
+    # Aplica filtros se existirem
+    if filters["municipio"]:
+        mask &= df["_mun"].isin(filters["municipio"])
+    if filters["br"]:
+        mask &= df["_br"].isin(filters["br"])
+    if filters["ano"]:
+        mask &= df["_ano"].isin(filters["ano"])
+        
+    sub = df[mask]
     if sub.empty:
         return None
 
-    q = _norm(question)
-
-    # Identifica a dimensão solicitada sem falsos positivos de substring (ex.: "sobre" != "br").
-    if re.search(r"\b(horarios?|horas?)\b", q):
-        series = pd.to_datetime(sub["horario"], format="%H:%M:%S", errors="coerce").dt.hour
+    q_lower = question.lower()
+    
+    # Identifica o que o usuário quer rankear
+    if "horário" in q_lower or "horario" in q_lower or "hora" in q_lower:
+        horas = pd.to_datetime(sub['horario'], format='%H:%M:%S', errors='coerce').dt.hour
+        top_dados = horas.value_counts().head(10)
         titulo = "horários (em formato 0-23h)"
-    elif re.search(r"\b(clima|climatic\w*|meteorol\w*)\b", q):
-        series = sub["condicao_metereologica"]
+    elif "clima" in q_lower or "tempo" in q_lower or "meteorol" in q_lower:
+        top_dados = sub['condicao_metereologica'].value_counts().head(10)
         titulo = "condições climáticas"
-    elif re.search(r"\b(causas?|motivos?)\b", q):
-        series = sub["causa_acidente"]
+    elif "causa" in q_lower or "motivo" in q_lower:
+        top_dados = sub['causa_acidente'].value_counts().head(10)
         titulo = "causas de acidente"
-    elif re.search(r"\b(rodovias?|brs?)\b", q) and not re.search(r"\b(municipios?|cidades?)\b", q):
-        series = sub["br"]
+    elif "rodovia" in q_lower or "br" in q_lower:
+        top_dados = sub['br'].value_counts().head(10)
         titulo = "rodovias (BRs)"
-    elif re.search(r"\b(tipos? de (pista|via)|pistas?)\b", q):
-        series = sub["tipo_pista"]
-        titulo = "tipos de pista"
-    elif re.search(r"\b(tipos? de acidente|tipos?)\b", q):
-        series = sub["tipo_acidente"]
+    elif "tipo" in q_lower:
+        top_dados = sub['tipo_acidente'].value_counts().head(10)
         titulo = "tipos de acidente"
-    elif re.search(r"\b(dias? da semana|semana)\b", q):
-        series = sub["dia_semana"]
+    elif "dia da semana" in q_lower or "semana" in q_lower:
+        top_dados = sub['dia_semana'].value_counts().head(10)
         titulo = "dias da semana"
-    elif re.search(r"\b(fases? do dia|turnos?)\b", q):
-        series = sub["fase_dia"]
+    elif "fase do dia" in q_lower or "turno" in q_lower:
+        top_dados = sub['fase_dia'].value_counts().head(10)
         titulo = "fases do dia"
-    elif re.search(r"\b(gravidades?|classifica\w*)\b", q):
-        series = sub["classificacao_acidente"]
+    elif "gravidade" in q_lower or "classifica" in q_lower:
+        top_dados = sub['classificacao_acidente'].value_counts().head(10)
         titulo = "classificações de gravidade"
     else:
-        series = sub["municipio"]
+        top_dados = sub['municipio'].value_counts().head(10)
         titulo = "municípios"
-
-    rank_by_deaths = bool(FATAL_RANK_RE.search(q)) and "mortos" in sub.columns
-    if "mortos" in sub.columns:
-        agg = (
-            pd.DataFrame({"chave": series, "mortos": sub["mortos"]})
-            .dropna(subset=["chave"])
-            .groupby("chave", as_index=True)
-            .agg(ocorrencias=("mortos", "size"), mortos=("mortos", "sum"))
-        )
-        sort_cols = ["mortos", "ocorrencias"] if rank_by_deaths else ["ocorrencias", "mortos"]
-        top_df = agg.sort_values(by=sort_cols, ascending=False).head(10)
-        criterio = "vítimas fatais" if rank_by_deaths else "total de ocorrências"
-        filtros_ativos = {k: v for k, v in filters.items() if v} or "nenhum (base inteira)"
-        linhas = [
-            f"Ranking dos 10 {titulo} ordenados por {criterio} "
-            f"(Filtros: {filtros_ativos}; Total no recorte: {len(sub)} acidentes, "
-            f"{int(sub['mortos'].sum())} mortos):"
-        ]
-        for item, row in top_df.iterrows():
-            linhas.append(
-                f"- {item}: {int(row['ocorrencias'])} ocorrências ({int(row['mortos'])} mortos)"
-            )
-        texto = "\n".join(linhas) + "\n"
-    else:
-        top_dados = series.value_counts().head(10)
-        linhas = [
-            f"Ranking dos 10 {titulo} mais frequentes (Total geral na base: {len(sub)} acidentes):"
-        ]
-        for item, count in top_dados.items():
-            if pd.notna(item):
-                linhas.append(f"- {item}: {count} ocorrências")
-        texto = "\n".join(linhas) + "\n"
+    
+    texto = f"Ranking dos 10 {titulo} mais frequentes (Total geral na base: {len(sub)} acidentes):\n"
+    for item, count in top_dados.items():
+        if pd.notna(item):
+            texto += f"- {item}: {count} ocorrências\n"
 
     return {"texto": texto, "fonte": "prf_es_clean.csv (ranking calculado dinamicamente)"}
 
-
-def _tokenize_norm(text: str) -> set[str]:
-    tokens = re.findall(r"[a-z0-9]{3,}", _norm(text))
-    return {t for t in tokens if t not in _STOPWORDS_PT}
-
-
-def _norms_context(question: str, top_k: int = 3) -> list[dict[str, str]]:
-    """Recupera chunks de normas de trânsito em data/normas/*.txt por sobreposição lexical."""
-    norm_chunks = _get_norms_chunks()
-    if not norm_chunks:
-        return []
-
-    q_tokens = _tokenize_norm(question)
-    if not q_tokens:
-        return []
-
-    scored: list[tuple[float, dict[str, str]]] = []
-    for chunk in norm_chunks:
-        c_tokens = _tokenize_norm(chunk["texto"])
-        if not c_tokens:
-            continue
-        exact = len(q_tokens & c_tokens)
-        # Prefixo de 5 caracteres captura variações morfológicas (ex.: multa/multas, alcool/alcoolizado).
-        q_stems = {t[:5] for t in q_tokens if len(t) >= 5}
-        c_stems = {t[:5] for t in c_tokens if len(t) >= 5}
-        stem_hits = len(q_stems & c_stems)
-        score = exact * 1.5 + stem_hits * 0.75
-        if score >= 1.5:
-            scored.append((score, chunk))
-
-    scored.sort(key=lambda pair: pair[0], reverse=True)
-    return [chunk for _, chunk in scored[:top_k]]
-
-
 # ---------------------------------------------------------------------------
-# 5. Busca semântica (FAISS) respeitando filtros e limiar de similaridade
+# 5. Busca semântica (FAISS) respeitando os filtros da pergunta
 # ---------------------------------------------------------------------------
-def search_chunks(
-    question: str,
-    top_k: int = TOP_K,
-    min_similarity: float = MIN_SIMILARITY,
-) -> list[dict[str, str]]:
+def search_chunks(question: str, top_k: int = TOP_K) -> list[dict[str, str]]:
     pipeline = _get_pipeline()
     model, chunks, index = pipeline["model"], pipeline["chunks"], pipeline["index"]
 
@@ -541,26 +341,25 @@ def search_chunks(
     logger.info("Filtros detectados: %s", filters)
 
     embedding = model.encode([question], normalize_embeddings=True).astype("float32")
-    # Com filtro, ordena a base toda e filtra (10 mil vetores: custo baixo).
-    scores, indices = index.search(embedding, index.ntotal if has_filter else top_k)
+    # com filtro, ordena a base toda e filtra (10 mil vetores: custo desprezível)
+    _, indices = index.search(embedding, index.ntotal if has_filter else top_k)
 
     results: list[dict[str, str]] = []
-    for score, i in zip(scores[0], indices[0]):
+    for i in indices[0]:
         if i == -1:
-            continue
-        if float(score) < min_similarity:
             continue
         item = chunks[int(i)]
         if _matches(item, filters):
             results.append(item)
             if len(results) >= top_k:
                 break
-    return results  # vazio => sem dados relevantes para a pergunta/filtro pedido
+    return results  # vazio => sem dados para o filtro pedido
 
 
 # ---------------------------------------------------------------------------
 # 6. Função pública usada pelo main.py
 # ---------------------------------------------------------------------------
+
 def _build_prompt(question: str, chunks: list[dict[str, str]]) -> str:
     context = "\n\n".join(f"\n{c['texto']}" for c in chunks)
     return f"""Você é um assistente especializado em segurança rodoviária e normas de trânsito brasileiras.
@@ -582,49 +381,24 @@ def answer(question: str) -> dict[str, Any]:
     if not question:
         return {"resposta": "Pergunta vazia.", "fontes": []}
 
-    if detect_prompt_injection(question):
-        logger.warning("Tentativa de prompt injection bloqueada antes do LLM.")
-        return {"resposta": PROMPT_INJECTION_REFUSAL, "fontes": []}
-
     filters = parse_filters(question)
     q = _norm(question)
-    is_norm = bool(NORM_RE.search(q))
-    has_accident_term = bool(ACCIDENT_RE.search(q))
-    has_domain = bool(DOMAIN_RE.search(q)) or any(filters.values())
-
-    is_count = bool(COUNT_RE.search(q)) and has_domain and not (is_norm and not has_accident_term)
-    is_ranking = bool(RANKING_RE.search(q)) and has_domain and not (is_norm and not has_accident_term)
+    is_count = bool(COUNT_RE.search(q)) and (bool(DOMAIN_RE.search(q)) or any(filters.values()))
+    is_ranking = bool(RANKING_RE.search(q))
 
     chunks: list[dict[str, str]] = []
     if is_count:
         stats = _stats_context(question, filters)
         if stats:
             chunks = [stats]
-        elif any(filters.values()):
-            return {
-                "resposta": "Não encontrei registros na base da PRF-ES para os filtros informados.",
-                "fontes": [],
-            }
     elif is_ranking:
         ranking = _ranking_context(question, filters)
         if ranking:
             chunks = [ranking]
-        elif any(filters.values()):
-            return {
-                "resposta": "Não encontrei registros na base da PRF-ES para os filtros informados.",
-                "fontes": [],
-            }
-    elif is_norm:
-        chunks = _norms_context(question, top_k=3)
-
+            
     if not chunks:
         chunks = search_chunks(question, top_k=TOP_K)
 
-    if not chunks:
-        return {
-            "resposta": "Não encontrei informação suficiente na base para responder.",
-            "fontes": [],
-        }
 
     response = generate_response(_build_prompt(question, chunks))
 

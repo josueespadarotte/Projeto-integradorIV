@@ -1,9 +1,0 @@
-fastapi
-uvicorn[standard]
-python-dotenv
-pydantic
-pandas
-sentence-transformers
-faiss-cpu
-langchain-text-splitters
-groq

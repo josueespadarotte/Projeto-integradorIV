@@ -1,8 +1,0 @@
-streamlit
-matplotlib
-seaborn
-plotly
-scikit-learn
-xgboost
-joblib
-requests
