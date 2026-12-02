@@ -18,6 +18,8 @@ import streamlit.components.v1 as components
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = BASE_DIR / "data" / "prf_es_clean.csv"
 MODELS_DIR = BASE_DIR / "models"
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
+CHAT_ENDPOINT = f"{BACKEND_URL}/chat"
 
 st.set_page_config(
     page_title="PRF-ES Dashboard",

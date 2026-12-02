@@ -15,7 +15,7 @@ load_dotenv()
 DEFAULT_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 DEFAULT_TEMPERATURE = 0.1
 DEFAULT_MAX_TOKENS = 2048
-REQUEST_TIMEOUT = 30.0
+REQUEST_TIMEOUT = float(os.getenv("GROQ_TIMEOUT_SECONDS", "30.0"))
 
 _client: Groq | None = None
 
