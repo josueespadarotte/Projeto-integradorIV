@@ -654,12 +654,19 @@ def registrar_pergunta(pergunta: str):
     st.session_state.pendente = True
 
 
+def _backend_url() -> str:
+    url = os.getenv("BACKEND_URL", "http://localhost:8000").strip().rstrip("/")
+    if "://" not in url:
+        return f"https://{url}"
+    return url
+
+
 def responder_pendente():
     """Consulta o backend para a última pergunta e salva a resposta (ou o erro)."""
     pergunta = st.session_state.historico[-1]["content"]
     try:
         resp = requests.post(
-            "http://localhost:8000/chat",
+            f"{_backend_url()}/chat",
             json={"question": pergunta},
             timeout=120,
         )

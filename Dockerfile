@@ -8,6 +8,7 @@ WORKDIR /app
 
 COPY requirements-backend.txt .
 RUN python -m pip install --upgrade pip \
+    && python -m pip install --index-url https://download.pytorch.org/whl/cpu torch \
     && python -m pip install -r requirements-backend.txt
 
 COPY backend ./backend
