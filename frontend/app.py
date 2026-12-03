@@ -12,11 +12,11 @@ import time
 import re
 import streamlit.components.v1 as components
 
-# --------------------------------------------------------------------------- #
-# Configuração de caminhos e página
-# --------------------------------------------------------------------------- #
+
+# =============================================================================
+# CONFIGURAÇÃO DE CAMINHOS E PÁGINA
+# =============================================================================
 def _normalize_backend_url(raw_url: str | None) -> str:
-    """Garante protocolo (http/https) e remove barras/sufixo /chat redundantes."""
     url = (raw_url or "").strip().rstrip("/")
     if not url:
         return "http://localhost:8000"
@@ -115,7 +115,7 @@ div[data-testid="stMetric"]:hover {
     font-weight: 600 !important;
     color: var(--text-color) !important;
     font-size: 0.85rem !important;
-    text-transform: uppercase;'
+    text-transform: uppercase;
 }
 [data-testid="stMetricValue"] {
     font-size: 2.2rem !important;
@@ -189,12 +189,11 @@ div.stButton > button:hover {
 st.markdown(CSS_PRINCIPAL, unsafe_allow_html=True)
 
 
-# --------------------------------------------------------------------------- #
-# Carregamento de dados
-# --------------------------------------------------------------------------- #
+# =============================================================================
+# CARREGAMENTO DE DADOS
+# =============================================================================
 @st.cache_data
 def load_data():
-    """Carrega e pré-processa o CSV de acidentes."""
     df = pd.read_csv(DATA_PATH)
     df["hora_inteira"] = (
         pd.to_datetime(df["horario"], format="%H:%M:%S", errors="coerce").dt.hour
@@ -208,9 +207,9 @@ def load_data():
 df = load_data()
 
 
-# --------------------------------------------------------------------------- #
-# Sidebar: filtros e download
-# --------------------------------------------------------------------------- #
+# =============================================================================
+# SIDEBAR: FILTROS E DOWNLOAD
+# =============================================================================
 st.sidebar.image(
     "https://prf.dsoconcursos.com.br/wp-content/uploads/2024/08/logotipo-prf-1024x443.png",
     width=160,
@@ -259,9 +258,9 @@ st.sidebar.download_button(
 )
 
 
-# --------------------------------------------------------------------------- #
-# Abas principais
-# --------------------------------------------------------------------------- #
+# =============================================================================
+# ABAS PRINCIPAIS
+# =============================================================================
 aba_mapa, aba_estatisticas, aba_ia, aba_chat = st.tabs(
     [
         "Mapa de Calor",
@@ -272,11 +271,10 @@ aba_mapa, aba_estatisticas, aba_ia, aba_chat = st.tabs(
 )
 
 
-# --------------------------------------------------------------------------- #
-# Helpers do dashboard
-# --------------------------------------------------------------------------- #
+# =============================================================================
+# HELPERS DO DASHBOARD
+# =============================================================================
 def render_dashboard_header():
-    """Renderiza o cabeçalho e os KPIs principais do dashboard."""
     st.markdown(
         "<h1><i class='fas fa-chart-line'></i> "
         "Sistema de Inteligência Viária - PRF Espírito Santo</h1>",
@@ -289,11 +287,14 @@ def render_dashboard_header():
     )
 
     kpi1, kpi2, kpi3, kpi4 = st.columns(4)
+    
     with kpi1:
         st.metric("Total de Ocorrências", len(df_f))
+        
     with kpi2:
         fatais = df_f["mortos"].sum()
         st.metric("Vítimas Fatais", int(fatais))
+        
     with kpi3:
         graves = len(
             df_f[
@@ -303,15 +304,17 @@ def render_dashboard_header():
             ]
         )
         st.metric("Acidentes Graves", graves)
+        
     with kpi4:
         taxa = (graves / len(df_f) * 100) if len(df_f) > 0 else 0
         st.metric("Índice de Letalidade", f"{taxa:.1f}%")
+        
     st.write("")
 
 
-# --------------------------------------------------------------------------- #
-# Aba: Mapa de calor
-# --------------------------------------------------------------------------- #
+# =============================================================================
+# ABA: MAPA DE CALOR
+# =============================================================================
 with aba_mapa:
     render_dashboard_header()
     st.subheader("Concentração Geográfica de Acidentes")
@@ -321,9 +324,9 @@ with aba_mapa:
     st.map(mapa_data, zoom=7, height=450, use_container_width=True)
 
 
-# --------------------------------------------------------------------------- #
-# Aba: Análise estatística
-# --------------------------------------------------------------------------- #
+# =============================================================================
+# ABA: ANÁLISE ESTATÍSTICA
+# =============================================================================
 with aba_estatisticas:
     render_dashboard_header()
 
@@ -337,6 +340,7 @@ with aba_estatisticas:
             unsafe_allow_html=True,
         )
         causas = df_f["causa_acidente"].value_counts().head(10).reset_index()
+        
         fig_causa = px.bar(
             causas,
             x="count",
@@ -433,9 +437,9 @@ with aba_estatisticas:
         st.dataframe(df_f, use_container_width=True)
 
 
-# --------------------------------------------------------------------------- #
-# Aba: Predição de risco
-# --------------------------------------------------------------------------- #
+# =============================================================================
+# ABA: PREDIÇÃO DE RISCO
+# =============================================================================
 with aba_ia:
     render_dashboard_header()
     st.subheader("Entendendo as Decisões do Modelo")
@@ -541,142 +545,228 @@ with aba_ia:
                 st.success("**RISCO MODERADO:** 15% de chance de gravidade.")
 
 
-# --------------------------------------------------------------------------- #
-# Aba: Assistente virtual (RAG)
-# --------------------------------------------------------------------------- #
+# =============================================================================
+# ABA: ASSISTENTE VIRTUAL (RAG)
+# =============================================================================
 ALTURA_CHAT = 440
 RESPIRO_INFERIOR = 28
 
-ICONE_IA_SVG = (
-    '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">'
-    '<path fill="currentColor" d="M12 2C12.7 7.6 16.4 11.3 22 12C16.4 12.7 12.7 '
-    '16.4 12 22C11.3 16.4 7.6 12.7 2 12C7.6 11.3 11.3 7.6 12 2Z"/></svg>'
-)
+AVATAR_IA = None
+
+ROTULOS_FEEDBACK = {
+    "Útil": ":material/thumb_up:",
+    "Não útil": ":material/thumb_down:",
+}
 
 CSS_CHAT = """
 <style>
 .st-key-chat_page {
-    --prf-navy: #0A2647;
-    --prf-navy-2: #1B3A5C;
-    --prf-blue: #2C74B3;
-    --prf-amber: #F39C12;
-    --linha: rgba(44, 116, 179, 0.28);
-    --sup-1: rgba(44, 116, 179, 0.07);
-    --sup-2: rgba(44, 116, 179, 0.14);
-    --ring: rgba(44, 116, 179, 0.25);
-    max-width: 800px;
+    --acento: #2C74B3;
+    --acento-suave: rgba(44, 116, 179, 0.10);
+    --acento-borda: rgba(44, 116, 179, 0.32);
+    --ambar: #D9962B;
+    --ok: #1B9A55;
+    --ok-suave: rgba(27, 154, 85, 0.12);
+
+    --borda: rgba(148, 163, 184, 0.28);
+    --borda-forte: rgba(148, 163, 184, 0.50);
+    --sup-1: rgba(148, 163, 184, 0.08);
+    --sup-2: rgba(148, 163, 184, 0.16);
+
+    --sombra-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
+    --sombra-2: 0 2px 4px rgba(15, 23, 42, 0.05), 0 12px 28px rgba(15, 23, 42, 0.10);
+
+    --raio-sm: 8px;
+    --raio-md: 12px;
+    --raio-lg: 16px;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+    --ico-brilho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z'/%3E%3C/svg%3E");
+    --ico-alerta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 3 20h18z'/%3E%3Cpath d='M12 10v4M12 17.5v.01'/%3E%3C/svg%3E");
+    --ico-barras: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 20V10M12 20V4M19 20v-7'/%3E%3C/svg%3E");
+    --ico-relogio: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+    --ico-local: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E");
+    --ico-enviar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M6 11l6-6 6 6'/%3E%3C/svg%3E");
+
+    max-width: min(1180px, 100%);
     width: 100%;
     margin: 0 auto;
-    padding: 6px 6px 0 6px;
-    border-radius: 20px;
-    background: radial-gradient(560px 200px at 50% 0%, rgba(44, 116, 179, 0.10), transparent 70%);
+    padding: 6px 8px 0 8px;
+    box-sizing: border-box;
+    border-radius: var(--raio-lg);
+    background: radial-gradient(
+        640px 200px at 50% 0%, rgba(44, 116, 179, 0.06), transparent 70%
+    );
 }
 
-/* Menos espaço morto no fim da página */
 .block-container { padding-bottom: 2rem !important; }
 
-/* Rodapé antigo, se ainda existir no arquivo: escondido */
 [data-testid="stElementContainer"]:has(div[style*="margin-bottom: 8rem"]),
 [data-testid="element-container"]:has(div[style*="margin-bottom: 8rem"]) {
     display: none !important;
 }
 
-/* ===== Topo ===== */
-.chat-topo { display: flex; align-items: center; gap: 12px; padding: 0 2px; }
-.chat-topo .logo {
-    width: 36px; height: 36px; border-radius: 11px;
-    display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, var(--prf-navy), var(--prf-blue));
-    color: #fff; flex-shrink: 0;
-    box-shadow: 0 0 0 1.5px rgba(243, 156, 18, 0.6);
-}
-.chat-topo .nome { font-weight: 700; font-size: 0.98rem; line-height: 1.15; letter-spacing: -0.2px; }
-.chat-topo .desc {
-    font-size: 0.74rem; opacity: 0.68; margin-top: 3px;
-    border-left: 3px solid var(--prf-amber); padding-left: 8px;
+.st-key-chat_page:has(.st-key-area_chat) [data-testid="stHorizontalBlock"]:has([class*="st-key-sug_"]),
+.st-key-chat_page:has(.st-key-area_chat) [data-testid="stElementContainer"]:has(.hero),
+.st-key-chat_page:has(.st-key-area_chat) [data-testid="element-container"]:has(.hero),
+.st-key-chat_page:has(.st-key-area_chat) [data-testid="stElementContainer"]:has(.espaco-hero),
+.st-key-chat_page:has(.st-key-area_chat) [data-testid="element-container"]:has(.espaco-hero) {
+    display: none !important;
 }
 
-/* Ações pequenas */
+/* ===== Acessibilidade ===== */
+.sr-only,
+.rotulo-sr {
+    position: absolute !important;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+[data-testid="stElementContainer"]:has(.rotulo-sr),
+[data-testid="element-container"]:has(.rotulo-sr) {
+    position: absolute !important;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+}
+
+.st-key-chat_page button:focus-visible,
+.st-key-chat_page summary:focus-visible,
+.st-key-chat_page input:focus-visible,
+.st-key-chat_page textarea:focus-visible,
+.st-key-chat_page [role="switch"]:focus-visible,
+.st-key-chat_page [role="radio"]:focus-visible,
+div.st-key-area_chat:focus-visible {
+    outline: 2px solid var(--acento) !important;
+    outline-offset: 2px !important;
+}
+
+.st-key-chat_page h2 a,
+.st-key-chat_page h3 a,
+.st-key-chat_page [data-testid="stHeaderActionElements"] { display: none !important; }
+
+/* ===== Topo ===== */
+.chat-topo { display: flex; align-items: center; padding: 0 2px; }
+.chat-topo .nome {
+    margin: 0 !important; padding: 0 !important;
+    font-size: 1.05rem !important; font-weight: 650 !important;
+    line-height: 1.25 !important; letter-spacing: -0.01em;
+}
+.chat-topo .desc {
+    margin: 4px 0 0 0 !important;
+    font-size: 0.78rem; opacity: 0.75;
+    border-left: 2px solid var(--ambar); padding-left: 8px;
+}
+
 div.st-key-nova_conversa button,
 div.st-key-exportar_chat button {
     background: transparent !important;
     color: inherit !important;
-    border: 1px solid var(--linha) !important;
-    border-radius: 999px !important;
-    min-height: 1.9rem;
-    padding: 0.05rem 0.8rem;
-    font-size: 0.78rem;
+    border: 1px solid var(--borda) !important;
+    border-radius: var(--raio-md) !important;
+    min-height: 2.5rem;
+    padding: 0.2rem 1rem;
+    font-size: 0.85rem;
     font-weight: 500 !important;
     box-shadow: none !important;
     transform: none !important;
+    transition: all .2s var(--ease);
 }
 div.st-key-nova_conversa button:hover:not(:disabled),
 div.st-key-exportar_chat button:hover:not(:disabled) {
-    border-color: var(--prf-blue) !important;
-    color: var(--prf-blue) !important;
+    border-color: var(--acento-borda) !important;
+    background: var(--acento-suave) !important;
+    box-shadow: none !important;
 }
 div.st-key-nova_conversa button:disabled,
-div.st-key-exportar_chat button:disabled { opacity: 0.35; }
+div.st-key-exportar_chat button:disabled { opacity: 0.4; }
 
 /* ===== Tela inicial ===== */
-.hero { text-align: center; padding: 6vh 8px 20px 8px; }
-.hero-marca {
-    width: 50px; height: 50px; margin: 0 auto 16px auto; border-radius: 15px;
-    display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, var(--prf-navy), var(--prf-blue));
-    color: #fff; box-shadow: 0 0 0 2px rgba(243, 156, 18, 0.55);
+.hero {
+    display: flex; flex-direction: column; align-items: center;
+    text-align: center; padding: 5vh 8px 22px 8px;
 }
-.hero-marca svg { width: 24px; height: 24px; }
-.hero-titulo { font-size: 2.05rem; font-weight: 800; letter-spacing: -0.8px; line-height: 1.15; }
+.hero-titulo {
+    margin: 0 !important; padding: 0 !important;
+    font-size: 2rem !important; font-weight: 700 !important;
+    letter-spacing: -0.03em; line-height: 1.15 !important;
+}
 .hero-barra {
-    width: 52px; height: 4px; border-radius: 4px;
-    background: var(--prf-amber); margin: 14px auto 0 auto;
+    width: 40px; height: 3px; border-radius: 3px;
+    background: var(--ambar); margin: 16px auto 0 auto;
 }
-.hero-sub { margin-top: 14px; font-size: 0.93rem; opacity: 0.66; }
+.hero-sub {
+    margin: 16px 0 0 0 !important; max-width: 520px;
+    font-size: 0.95rem; line-height: 1.6; opacity: 0.72;
+}
 
 div[class*="st-key-sug_"] button {
     background: var(--sup-1) !important;
     color: inherit !important;
-    border: 1px solid var(--linha) !important;
-    border-radius: 14px !important;
-    min-height: 54px;
-    padding: 0.6rem 1rem;
+    border: 1px solid var(--borda) !important;
+    border-radius: var(--raio-lg) !important;
+    min-height: 4rem;
+    width: 100%;
+    padding: 0.9rem 1.1rem;
     justify-content: flex-start !important;
+    align-items: center;
     text-align: left !important;
     font-weight: 500 !important;
-    font-size: 0.9rem;
-    box-shadow: none !important;
-    transform: none !important;
-    transition: border-color .2s ease, background .2s ease;
+    font-size: 0.92rem;
+    box-shadow: var(--sombra-1) !important;
+    transform: none;
+    transition: all .2s var(--ease);
 }
+div[class*="st-key-sug_"] button::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 20px; height: 20px;
+    margin-right: 0.8rem;
+    background-color: var(--acento);
+    -webkit-mask: var(--ico, var(--ico-brilho)) center / contain no-repeat;
+            mask: var(--ico, var(--ico-brilho)) center / contain no-repeat;
+}
+div.st-key-sug_0 { --ico: var(--ico-alerta); }
+div.st-key-sug_1 { --ico: var(--ico-barras); }
+div.st-key-sug_2 { --ico: var(--ico-relogio); }
+div.st-key-sug_3 { --ico: var(--ico-local); }
 div[class*="st-key-sug_"] button p { text-align: left !important; }
 div[class*="st-key-sug_"] button:hover {
-    border-color: var(--prf-amber) !important;
-    background: var(--sup-2) !important;
+    transform: translateY(-2px);
+    border-color: var(--acento-borda) !important;
+    background: var(--acento-suave) !important;
+    box-shadow: var(--sombra-2) !important;
 }
+div[class*="st-key-sug_"] button:active { transform: translateY(0); }
 
 /* ===== Conversa ===== */
-div.st-key-area_chat { 
-    padding: 2px 4px 0 4px; 
-    scroll-behavior: smooth; 
-    display: flex !important;
-    flex-direction: column !important;
+div.st-key-area_chat {
+    min-height: 260px;
+    padding: 2px 6px 0 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: var(--borda-forte) transparent;
+    border-radius: var(--raio-md);
 }
-
-/* Força o alinhamento das mensagens e do "digitando" para a base do container */
-div.st-key-area_chat > div[data-testid="stVerticalBlock"] {
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: flex-end !important;
-    flex-grow: 1 !important;
-    min-height: 100% !important;
+div.st-key-area_chat > div[data-testid="stVerticalBlock"],
+div.st-key-area_chat[data-testid="stVerticalBlock"] {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start !important;
     padding-bottom: 0 !important;
 }
-
-/* Empurra todas as mensagens para baixo se houver pouco conteúdo */
-div.st-key-area_chat [data-testid="stChatMessage"]:first-child {
-    margin-top: auto !important;
+div.st-key-area_chat > div[data-testid="stVerticalBlock"]::before,
+div.st-key-area_chat[data-testid="stVerticalBlock"]::before {
+    content: "";
+    flex: 1 1 auto;
 }
+div.st-key-area_chat [data-testid="stVerticalBlock"] > * { flex-shrink: 0; }
 
 [data-testid="stElementContainer"]:has(.msg-marker),
 [data-testid="element-container"]:has(.msg-marker) { display: none !important; }
@@ -686,115 +776,253 @@ div.st-key-area_chat [data-testid="stChatMessage"]:first-child {
     border: none !important;
     box-shadow: none !important;
     gap: 0.85rem !important;
-    padding: 0.5rem 0.2rem !important;
+    padding: 0.35rem 0.2rem !important;
 }
 [data-testid="stChatMessage"] p {
-    font-size: 0.97rem; line-height: 1.72; margin-bottom: 0.55rem;
+    font-size: 0.9375rem; line-height: 1.6; margin-bottom: 0.6rem;
 }
 [data-testid="stChatMessage"] [data-testid="stCaptionContainer"] {
-    font-size: 0.7rem; opacity: 0.6; margin-top: -4px;
+    font-size: 0.72rem; opacity: 0.75; margin-top: -4px;
 }
 
-/* Assistente: avatar circular discreto, texto sem balão */
-[data-testid^="stChatMessageAvatar"] {
-    width: 1.9rem !important; height: 1.9rem !important;
-    border-radius: 50% !important;
-    background: linear-gradient(135deg, var(--prf-navy), var(--prf-blue)) !important;
-    box-shadow: 0 0 0 1.5px rgba(243, 156, 18, 0.55);
-    align-self: flex-start;
-}
-[data-testid^="stChatMessageAvatar"],
-[data-testid^="stChatMessageAvatar"] * { color: #fff !important; }
-.autor { font-size: 0.82rem; font-weight: 700; margin-bottom: 4px; letter-spacing: -0.1px; }
-.autor span { margin-left: 8px; font-size: 0.7rem; font-weight: 400; opacity: 0.55; }
+[data-testid^="stChatMessageAvatar"] { display: none !important; }
 
-/* Usuário: balão com o degradê do projeto */
+.autor {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 0.35rem;
+    font-size: 0.84rem; font-weight: 650; letter-spacing: -0.005em;
+}
+.autor::before {
+    content: "";
+    width: 16px; height: 16px;
+    background-color: var(--acento);
+    -webkit-mask: var(--ico-brilho) center / contain no-repeat;
+            mask: var(--ico-brilho) center / contain no-repeat;
+}
+.autor span { font-size: 0.72rem; font-weight: 400; opacity: 0.7; }
+
+/* Resposta da IA: editorial, sem bolha */
+[data-testid="stChatMessage"]:has(.msg-ia) {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.5rem 0.25rem 0.25rem 0.25rem !important;
+    margin: 0.25rem 0 0.5rem 0;
+}
+[data-testid="stChatMessage"]:has(.msg-ia) [data-testid="stMarkdownContainer"] > :is(p, ul, ol, blockquote, h1, h2, h3, h4) {
+    max-width: 72ch;
+}
+[data-testid="stChatMessage"]:has(.msg-ia) strong { font-weight: 650; }
+[data-testid="stChatMessage"]:has(.msg-ia) ul,
+[data-testid="stChatMessage"]:has(.msg-ia) ol { padding-left: 1.25rem; margin-bottom: 0.6rem; }
+[data-testid="stChatMessage"]:has(.msg-ia) li { font-size: 0.9375rem; line-height: 1.6; margin-bottom: 0.25rem; }
+[data-testid="stChatMessage"]:has(.msg-ia) h1,
+[data-testid="stChatMessage"]:has(.msg-ia) h2,
+[data-testid="stChatMessage"]:has(.msg-ia) h3 {
+    font-size: 1.05rem; font-weight: 650; letter-spacing: -0.01em;
+    margin: 0.9rem 0 0.4rem 0; padding: 0;
+}
+[data-testid="stChatMessage"]:has(.msg-ia) blockquote {
+    margin: 0.5rem 0; padding: 0.1rem 0 0.1rem 0.9rem;
+    border-left: 2px solid var(--acento-borda);
+    opacity: 0.9;
+}
+[data-testid="stChatMessage"]:has(.msg-ia) :not(pre) > code {
+    padding: 0.12rem 0.4rem;
+    font-size: 0.86em;
+    background: var(--sup-2);
+    border-radius: 6px;
+}
+[data-testid="stChatMessage"]:has(.msg-ia) [data-testid="stCode"],
+[data-testid="stChatMessage"]:has(.msg-ia) pre {
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-md);
+}
+[data-testid="stChatMessage"]:has(.msg-ia) table {
+    width: auto;
+    min-width: min(100%, 420px);
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-md);
+    overflow: hidden;
+    font-size: 0.9rem;
+    margin: 0.4rem 0 0.8rem 0;
+}
+[data-testid="stChatMessage"]:has(.msg-ia) th,
+[data-testid="stChatMessage"]:has(.msg-ia) td {
+    padding: 0.55rem 0.95rem;
+    border: none;
+    border-bottom: 1px solid var(--borda);
+    text-align: left;
+}
+[data-testid="stChatMessage"]:has(.msg-ia) th {
+    background: var(--sup-1);
+    font-weight: 650;
+}
+[data-testid="stChatMessage"]:has(.msg-ia) tr:last-child td { border-bottom: none; }
+
+/* Mensagem do usuário: compacta e delimitada */
 [data-testid="stChatMessage"]:has(.msg-user) {
     flex-direction: row-reverse !important;
-    margin-left: auto !important;
+    margin: 0.5rem 0 0.5rem auto !important;
     width: fit-content;
-    max-width: 80%;
-    background: linear-gradient(135deg, var(--prf-navy-2), var(--prf-blue)) !important;
-    border-radius: 20px 20px 6px 20px !important;
-    padding: 0.7rem 1.15rem !important;
-    margin-top: 0.5rem; margin-bottom: 0.5rem;
-    box-shadow: 0 4px 14px rgba(10, 38, 71, 0.20) !important;
+    max-width: min(70%, 640px);
+    background: var(--acento-suave) !important;
+    border: 1px solid var(--acento-borda) !important;
+    border-radius: var(--raio-lg) var(--raio-lg) 4px var(--raio-lg) !important;
+    padding: 0.6rem 1rem !important;
 }
-[data-testid="stChatMessage"]:has(.msg-user) [data-testid^="stChatMessageAvatar"] {
-    display: none !important;
-}
-[data-testid="stChatMessage"]:has(.msg-user) p,
-[data-testid="stChatMessage"]:has(.msg-user) [data-testid="stCaptionContainer"],
-[data-testid="stChatMessage"]:has(.msg-user) [data-testid="stCaptionContainer"] * {
-    color: #fff !important;
-}
+[data-testid="stChatMessage"]:has(.msg-user) p { margin-bottom: 0.15rem; }
 [data-testid="stChatMessage"]:has(.msg-user) [data-testid="stCaptionContainer"] {
-    text-align: right; opacity: 0.8;
+    text-align: right;
 }
 
-/* "Fontes consultadas": expansor leve */
 [data-testid="stChatMessage"] [data-testid="stExpander"] details {
     background: transparent !important;
-    border: 1px solid var(--linha) !important;
-    border-radius: 12px !important;
+    border: 1px solid var(--borda) !important;
+    border-radius: var(--raio-md) !important;
 }
 [data-testid="stChatMessage"] [data-testid="stExpander"] summary {
-    font-size: 0.84rem; padding: 0.45rem 0.85rem;
+    font-size: 0.88rem; padding: 0.55rem 0.85rem; min-height: 2.5rem;
+}
+[data-testid="stChatMessage"] [data-testid="stExpander"] summary svg,
+.st-key-chat_page [data-testid="stPopover"] button svg { display: none !important; }
+
+/* ===== Barra de ações da resposta (somente ícones) ===== */
+[data-testid="stChatMessage"] [data-testid="stHorizontalBlock"] {
+    gap: 0.25rem !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    margin-top: 0.1rem;
+}
+[data-testid="stChatMessage"] [data-testid="stColumn"],
+[data-testid="stChatMessage"] [data-testid="column"] {
+    min-width: 0 !important;
+    width: auto !important;
+    flex: 0 0 auto !important;
 }
 
-/* Ações sob a resposta */
+[class*="st-key-fb_"] [data-baseweb="button-group"] {
+    gap: 4px;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+[class*="st-key-fb_"] button,
 div[class*="st-key-regen_"] button,
-[data-testid="stPopover"] button {
+.st-key-chat_page [data-testid="stPopover"] button {
+    position: relative;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0 0.5rem !important;
     background: transparent !important;
     color: inherit !important;
-    border: 1px solid var(--linha) !important;
-    border-radius: 999px !important;
-    min-height: 1.85rem;
-    padding: 0.1rem 0.75rem;
-    font-size: 0.77rem;
-    font-weight: 500 !important;
+    border: 1px solid transparent !important;
+    border-radius: var(--raio-sm) !important;
     box-shadow: none !important;
-    white-space: nowrap;
+    opacity: 0.62;
+    transition: all .2s var(--ease);
 }
-div[class*="st-key-regen_"] button:hover,
-[data-testid="stPopover"] button:hover {
-    border-color: var(--prf-blue) !important; color: var(--prf-blue) !important;
+[class*="st-key-fb_"] button *,
+div[class*="st-key-regen_"] button *,
+.st-key-chat_page [data-testid="stPopover"] button * { color: inherit; }
+
+[class*="st-key-fb_"] button [data-testid="stIconMaterial"],
+div[class*="st-key-regen_"] button [data-testid="stIconMaterial"],
+.st-key-chat_page [data-testid="stPopover"] button [data-testid="stIconMaterial"] {
+    font-size: 1.2rem !important;
 }
 
-/* Indicador "digitando" */
-.digitando { display: flex; gap: 5px; padding: 8px 2px; margin-top: 0 !important; }
-.digitando span {
-    width: 7px; height: 7px; border-radius: 50%;
-    background: var(--prf-blue); opacity: .35;
+div[class*="st-key-regen_"] button [data-testid="stMarkdownContainer"],
+.st-key-chat_page [data-testid="stPopover"] button [data-testid="stMarkdownContainer"] {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+.st-key-chat_page [data-testid="stPopover"] button .prf-seta { display: none !important; }
+
+[class*="st-key-fb_"] button:hover:not(:disabled),
+div[class*="st-key-regen_"] button:hover:not(:disabled),
+.st-key-chat_page [data-testid="stPopover"] button:hover:not(:disabled) {
+    opacity: 1;
+    background: var(--sup-2) !important;
+}
+[class*="st-key-fb_"] button:hover:not(:disabled) [data-testid="stIconMaterial"],
+div[class*="st-key-regen_"] button:hover:not(:disabled) [data-testid="stIconMaterial"],
+.st-key-chat_page [data-testid="stPopover"] button:hover:not(:disabled) [data-testid="stIconMaterial"] {
+    color: var(--acento) !important;
+}
+
+[class*="st-key-fb_"] button[data-testid="stBaseButton-segmented_controlActive"],
+[class*="st-key-fb_"] button[aria-checked="true"],
+[class*="st-key-fb_"] button[aria-pressed="true"] {
+    opacity: 1;
+    background: var(--acento-suave) !important;
+    border-color: var(--acento-borda) !important;
+}
+[class*="st-key-fb_"] button[data-testid="stBaseButton-segmented_controlActive"] *,
+[class*="st-key-fb_"] button[aria-checked="true"] *,
+[class*="st-key-fb_"] button[aria-pressed="true"] * { color: var(--acento) !important; }
+
+.st-key-chat_page [data-testid="stPopover"] button.copiado {
+    opacity: 1;
+    background: var(--ok-suave) !important;
+    border-color: var(--ok) !important;
+}
+.st-key-chat_page [data-testid="stPopover"] button.copiado [data-testid="stIconMaterial"] {
+    font-size: 0 !important;
+}
+.st-key-chat_page [data-testid="stPopover"] button.copiado [data-testid="stIconMaterial"]::before {
+    content: "check";
+    font-size: 1.2rem;
+    color: var(--ok);
+}
+
+/* ===== Indicador "digitando" ===== */
+.digitando { display: flex; gap: 5px; padding: 4px 2px 6px 2px; margin-top: 0 !important; }
+.digitando .ponto {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--acento); opacity: .35;
     animation: pulso 1.2s infinite ease-in-out;
 }
-.digitando span:nth-child(2) { animation-delay: .2s; }
-.digitando span:nth-child(3) { animation-delay: .4s; }
+.digitando .ponto:nth-of-type(2) { animation-delay: .2s; }
+.digitando .ponto:nth-of-type(3) { animation-delay: .4s; }
 @keyframes pulso {
     0%, 80%, 100% { opacity: .25; transform: scale(.85); }
     40% { opacity: 1; transform: scale(1.1); }
 }
 
-/* ===== Barra de entrada ===== */
+/* ===== Barra de entrada (command bar) ===== */
 div[data-testid="stChatInput"] {
     position: static !important;
     width: 100% !important;
     max-width: 100% !important;
-    margin: 6px 0 0 0 !important; /* Colado no histórico */
-    background: var(--sup-1) !important;
-    border: 1px solid var(--linha) !important;
-    border-radius: 30px !important;
-    padding: 6px 10px 6px 20px !important;
-    box-shadow: 0 6px 22px rgba(10, 38, 71, 0.10) !important;
-    transition: border-color .2s ease, box-shadow .2s ease;
+    margin: 8px 0 0 0 !important;
+    background-color: transparent !important;
+    background-image: linear-gradient(
+        rgba(148, 163, 184, 0.06), rgba(148, 163, 184, 0.06)
+    ) !important;
+    border: 1px solid var(--borda) !important;
+    border-radius: var(--raio-lg) !important;
+    padding: 6px 8px 6px 18px !important;
+    box-shadow: var(--sombra-2) !important;
+    transition: all .2s var(--ease);
 }
+div[data-testid="stChatInput"]:hover { border-color: var(--borda-forte) !important; }
 div[data-testid="stChatInput"]:focus-within {
-    border-color: var(--prf-blue) !important;
-    box-shadow: 0 0 0 3px var(--ring), 0 6px 22px rgba(10, 38, 71, 0.12) !important;
+    border-color: var(--acento) !important;
+    box-shadow: 0 0 0 3px rgba(44, 116, 179, 0.22), var(--sombra-2) !important;
 }
-/* Camadas internas transparentes (sem fundo branco no modo escuro) */
+
+/* Remove a linha azul interna de todos os elementos BaseWeb, inclusive no foco */
 div[data-testid="stChatInput"] div,
 div[data-testid="stChatInput"] [data-baseweb],
+div[data-testid="stChatInput"] [data-baseweb="textarea"],
+div[data-testid="stChatInput"] [data-baseweb="base-input"],
 div[data-testid="stChatInput"] textarea {
     background: transparent !important;
     background-color: transparent !important;
@@ -802,86 +1030,122 @@ div[data-testid="stChatInput"] textarea {
     outline: none !important;
     box-shadow: none !important;
 }
+
+div[data-testid="stChatInput"] [data-baseweb="textarea"]:focus,
+div[data-testid="stChatInput"] [data-baseweb="textarea"]:focus-within,
+div[data-testid="stChatInput"] [data-baseweb="base-input"]:focus,
+div[data-testid="stChatInput"] [data-baseweb="base-input"]:focus-within,
+div[data-testid="stChatInput"] textarea:focus,
+div[data-testid="stChatInput"] textarea:focus-visible {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
 div[data-testid="stChatInput"] textarea {
     color: inherit !important;
     -webkit-text-fill-color: currentColor !important;
-    caret-color: var(--prf-blue);
-    font-size: 1.02rem !important;
+    caret-color: var(--acento);
+    font-size: 1rem !important;
     padding-top: 11px !important;
     padding-bottom: 11px !important;
 }
 div[data-testid="stChatInput"] textarea::placeholder {
     color: currentColor !important;
     -webkit-text-fill-color: currentColor !important;
-    opacity: .5 !important;
+    opacity: .65 !important;
 }
 div[data-testid="stChatInput"] button {
-    background: linear-gradient(90deg, var(--prf-navy), var(--prf-blue)) !important;
+    background: var(--acento) !important;
     border: none !important;
-    border-radius: 50% !important;
-    width: 38px !important; height: 38px !important; min-width: 38px !important;
+    border-radius: var(--raio-md) !important;
+    width: 40px !important; min-width: 40px !important; height: 40px !important;
     padding: 0 !important; margin: 2px 0 !important;
     display: flex !important; align-items: center; justify-content: center;
-    transition: opacity .2s ease, transform .15s ease;
+    font-size: 0;
+    transition: all .2s var(--ease);
+}
+div[data-testid="stChatInput"] button svg { display: none !important; }
+div[data-testid="stChatInput"] button::after {
+    content: "";
+    width: 18px; height: 18px;
+    background-color: #FFFFFF;
+    -webkit-mask: var(--ico-enviar) center / contain no-repeat;
+            mask: var(--ico-enviar) center / contain no-repeat;
 }
 div[data-testid="stChatInput"] button:hover:not(:disabled) {
-    opacity: .9; transform: scale(1.06);
+    filter: brightness(0.92);
+    transform: translateY(-1px);
 }
-div[data-testid="stChatInput"] button svg,
-div[data-testid="stChatInput"] button svg path {
-    color: #fff !important; fill: #fff !important;
-}
+div[data-testid="stChatInput"] button:active:not(:disabled) { transform: translateY(0); }
 div[data-testid="stChatInput"] button:disabled {
     background: var(--sup-2) !important; cursor: not-allowed;
 }
-div[data-testid="stChatInput"] button:disabled svg,
-div[data-testid="stChatInput"] button:disabled svg path {
-    color: currentColor !important; fill: currentColor !important; opacity: .45;
+div[data-testid="stChatInput"] button:disabled::after {
+    background-color: currentColor; opacity: .4;
 }
 
-.legenda-chat { margin-top: 6px; text-align: center; font-size: .72rem; opacity: .55; }
+.legenda-chat {
+    margin-top: 10px; text-align: center; font-size: .75rem; opacity: .72;
+}
 
-div[data-testid="stElementContainer"]:has(iframe[height="0"]) {
+div[data-testid="stElementContainer"]:has(iframe[height="0"]),
+div[data-testid="stElementContainer"]:has(iframe[height="0px"]) {
     position: absolute; height: 0; overflow: hidden;
 }
 
 @media (max-width: 640px) {
+    .st-key-chat_page { padding: 4px 0 0 0; }
     .hero { padding-top: 3vh; }
-    .hero-titulo { font-size: 1.6rem; }
-    [data-testid="stChatMessage"]:has(.msg-user) { max-width: 92%; }
+    .hero-titulo { font-size: 1.6rem !important; }
+    [data-testid="stChatMessage"]:has(.msg-user) { max-width: 90%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    div.st-key-area_chat { scroll-behavior: auto; }
+    .digitando .ponto { animation: none; opacity: .7; }
+    .st-key-chat_page *,
+    .st-key-chat_page *::before,
+    .st-key-chat_page *::after { transition: none !important; }
+    div[class*="st-key-sug_"] button:hover,
+    div[data-testid="stChatInput"] button:hover { transform: none; }
+}
+
+@media (forced-colors: active) {
+    div[data-testid="stChatInput"],
+    div[class*="st-key-sug_"] button,
+    [class*="st-key-fb_"] button,
+    div[class*="st-key-regen_"] button,
+    .st-key-chat_page [data-testid="stPopover"] button,
+    [data-testid="stChatMessage"]:has(.msg-user) { border: 1px solid CanvasText !important; }
 }
 </style>
 """
 st.markdown(CSS_CHAT, unsafe_allow_html=True)
 
-AVATAR_IA = ":material/auto_awesome:"
-
 SUGESTOES = [
     {
-        "icone": ":material/local_fire_department:",
         "titulo": "Acidentes fatais na BR-101",
         "pergunta": "Quantos acidentes fatais ocorreram na BR-101?",
     },
     {
-        "icone": ":material/warning:",
         "titulo": "Principais causas de acidentes",
         "pergunta": "Quais são as principais causas de acidentes?",
     },
     {
-        "icone": ":material/schedule:",
         "titulo": "Horário mais perigoso das rodovias",
         "pergunta": "Qual o horário mais perigoso nas rodovias?",
     },
     {
-        "icone": ":material/location_on:",
         "titulo": "Municípios com mais ocorrências",
         "pergunta": "Quais municípios têm mais acidentes?",
     },
 ]
 
-# --------------------------------------------------------------------------- #
-# Estado e helpers do chat
-# --------------------------------------------------------------------------- #
+
+# =============================================================================
+# ESTADO E HELPERS DO CHAT
+# =============================================================================
 if "historico" not in st.session_state:
     st.session_state.historico = []
 if "pendente" not in st.session_state:
@@ -889,24 +1153,26 @@ if "pendente" not in st.session_state:
 
 
 def agora() -> str:
-    """Retorna a hora atual formatada (HH:MM)."""
     return datetime.now().strftime("%H:%M")
 
 
 def registrar_pergunta(pergunta: str):
-    """Adiciona a pergunta ao histórico e marca resposta pendente."""
     st.session_state.historico.append(
-        {"role": "user", "content": pergunta, "fontes": [], "hora": agora()}
+        {
+            "role": "user",
+            "content": pergunta,
+            "fontes": [],
+            "hora": agora(),
+        }
     )
     st.session_state.pendente = True
 
 
 def responder_pendente():
-    """Consulta o backend para a última pergunta e salva a resposta."""
     pergunta = st.session_state.historico[-1]["content"]
     conteudo = "Não foi possível obter uma resposta do servidor."
     fontes = []
-
+    
     try:
         resp = requests.post(
             CHAT_ENDPOINT,
@@ -917,31 +1183,17 @@ def responder_pendente():
         data = resp.json()
         conteudo = data.get("answer", "Não consegui gerar uma resposta.")
         fontes = data.get("sources", [])
-    except requests.exceptions.Timeout:
-        conteudo = (
-            "O servidor demorou para responder (no plano gratuito do Render ele pode levar "
-            "alguns segundos para acordar). Tente enviar sua pergunta novamente."
-        )
     except requests.exceptions.ConnectionError:
         conteudo = (
-            "**Backend offline ou inicializando.** Se estiver rodando localmente, inicie com:\n\n"
+            "**Backend offline.** Inicie com:\n\n"
             "`python -m uvicorn backend.main:app --port 8000`"
-        )
-    except requests.exceptions.HTTPError as e:
-        detalhe = ""
-        try:
-            detalhe = e.response.json().get("detail", "") if e.response is not None else ""
-        except Exception:
-            detalhe = ""
-        print(f"[ERRO CHAT] URL={CHAT_ENDPOINT} | HTTP={getattr(e.response, 'status_code', '?')} | {detalhe or e}")
-        conteudo = (
-            f"Não foi possível concluir a consulta: {detalhe}"
-            if detalhe
-            else "O servidor retornou um erro temporário. Tente novamente em instantes."
         )
     except Exception as e:
         print(f"[ERRO CHAT] URL={CHAT_ENDPOINT} | Erro={type(e).__name__}: {e}")
-        conteudo = f"Erro ao consultar o assistente ({type(e).__name__}). Tente novamente em instantes."
+        conteudo = (
+            f"Erro ao consultar o assistente ({type(e).__name__}). "
+            "Tente novamente em instantes."
+        )
 
     st.session_state.historico.append(
         {
@@ -953,8 +1205,9 @@ def responder_pendente():
         }
     )
     st.session_state.pendente = False
+
+
 def nova_conversa():
-    """Limpa o histórico e o estado de feedback."""
     st.session_state.historico = []
     st.session_state.pendente = False
     for k in [k for k in st.session_state.keys() if str(k).startswith("fb_")]:
@@ -962,7 +1215,6 @@ def nova_conversa():
 
 
 def refazer_resposta():
-    """Remove a última resposta e solicita novamente a pergunta."""
     h = st.session_state.historico
     if h and h[-1]["role"] == "assistant":
         h.pop()
@@ -971,7 +1223,6 @@ def refazer_resposta():
 
 
 def exportar_conversa() -> str:
-    """Gera o texto da conversa para download."""
     linhas = []
     for m in st.session_state.historico:
         autor = "Você" if m["role"] == "user" else "Assistente PRF-ES"
@@ -980,16 +1231,19 @@ def exportar_conversa() -> str:
 
 
 def _stream_texto(texto: str):
-    """Simula efeito de digitação, palavra por palavra."""
+    if not texto:
+        return
     tokens = re.findall(r"\S+\s*", texto)
-    pausa = min(0.025, 2.5 / max(len(tokens), 1))
+    if not tokens:
+        yield texto
+        return
+    pausa = min(0.025, 2.5 / len(tokens))
     for t in tokens:
         yield t
         time.sleep(pausa)
 
 
 def _bloco_copia(texto: str):
-    """Exibe o texto em um bloco de código copiável."""
     try:
         st.code(texto, language=None, wrap_lines=True)
     except TypeError:
@@ -997,11 +1251,15 @@ def _bloco_copia(texto: str):
 
 
 def renderizar_mensagem(idx: int, msg: dict, ultimo: bool):
-    """Renderiza uma mensagem do histórico (usuário ou assistente)."""
     if msg["role"] == "user":
         with st.chat_message("user"):
             st.markdown(
-                "<span class='msg-marker msg-user'></span>", unsafe_allow_html=True
+                "<span class='msg-marker msg-user'></span>", 
+                unsafe_allow_html=True
+            )
+            st.markdown(
+                "<span class='sr-only rotulo-sr'>Você perguntou:</span>",
+                unsafe_allow_html=True
             )
             st.markdown(msg["content"])
             st.caption(msg.get("hora", ""))
@@ -1009,14 +1267,15 @@ def renderizar_mensagem(idx: int, msg: dict, ultimo: bool):
 
     with st.chat_message("assistant", avatar=AVATAR_IA):
         st.markdown(
-            "<span class='msg-marker msg-ia'></span>", unsafe_allow_html=True
+            "<span class='msg-marker msg-ia'></span>", 
+            unsafe_allow_html=True
         )
         st.markdown(
             f"<div class='autor'>Assistente PRF-ES"
             f"<span>{msg.get('hora', '')}</span></div>",
             unsafe_allow_html=True,
         )
-
+        
         if msg.get("animar"):
             st.write_stream(_stream_texto(msg["content"]))
             msg["animar"] = False
@@ -1029,25 +1288,201 @@ def renderizar_mensagem(idx: int, msg: dict, ultimo: bool):
                     st.write(f"- {fonte}")
 
         c_fb, c_copiar, c_refazer, _ = st.columns(
-            [1.5, 2.3, 2.1, 4.1], vertical_alignment="center"
+            [1.5, 0.7, 0.7, 7.0], vertical_alignment="center"
         )
+        
         with c_fb:
-            st.feedback("thumbs", key=f"fb_{idx}")
+            st.segmented_control(
+                "Avaliar esta resposta",
+                ["Útil", "Não útil"],
+                key=f"fb_{idx}",
+                format_func=lambda o: ROTULOS_FEEDBACK.get(o, o),
+                label_visibility="collapsed",
+            )
+            
         with c_copiar:
             with st.popover("Copiar", icon=":material/content_copy:"):
                 _bloco_copia(msg["content"])
+                
         if ultimo:
             with c_refazer:
                 st.button(
-                    "Refazer",
+                    "Refazer", 
                     key=f"regen_{idx}",
-                    icon=":material/refresh:",
+                    icon=":material/refresh:", 
                     on_click=refazer_resposta,
                 )
 
 
+# =============================================================================
+# COMPONENTES JAVASCRIPT / ACESSIBILIDADE
+# =============================================================================
+def _acessibilidade():
+    components.html(
+        f"""
+        <!-- {time.time_ns()} -->
+        <script>
+        (function () {{
+            const win = window.parent;
+            const doc = win.document;
+            const execucao = '{time.time_ns()}';
+            let tentativas = 0;
+
+            try {{
+                const quadro = window.frameElement;
+                quadro.setAttribute('aria-hidden', 'true');
+                quadro.setAttribute('tabindex', '-1');
+                quadro.setAttribute('title', 'Auxiliar de acessibilidade');
+            }} catch (e) {{}}
+
+            const FEEDBACK_ARIA = [
+                'Avaliar resposta como útil',
+                'Avaliar resposta como não útil'
+            ];
+            const FEEDBACK_DICA = ['Resposta útil', 'Resposta não útil'];
+
+            function anunciar(texto) {{
+                let status = doc.getElementById('prf-status');
+                if (!status) {{
+                    status = doc.createElement('div');
+                    status.id = 'prf-status';
+                    status.setAttribute('role', 'status');
+                    status.setAttribute('aria-live', 'polite');
+                    status.style.cssText =
+                        'position:absolute;width:1px;height:1px;overflow:hidden;' +
+                        'clip:rect(0,0,0,0);white-space:nowrap;';
+                    doc.body.appendChild(status);
+                }}
+                status.textContent = texto;
+                win.setTimeout(function () {{ status.textContent = ''; }}, 2500);
+            }}
+
+            function textoDaResposta(botao) {{
+                const msg = botao.closest('[data-testid="stChatMessage"]');
+                if (!msg) return '';
+                const partes = [];
+                msg.querySelectorAll('[data-testid="stMarkdownContainer"]').forEach(function (c) {{
+                    if (c.querySelector('.autor, .msg-marker')) return;
+                    if (c.closest('[data-testid="stHorizontalBlock"], [data-testid="stExpander"]')) return;
+                    const t = (c.innerText || '').trim();
+                    if (t) partes.push(t);
+                }});
+                return partes.join('\\n\\n');
+            }}
+
+            function copiaAlternativa(texto) {{
+                const campo = doc.createElement('textarea');
+                campo.value = texto;
+                campo.setAttribute('readonly', '');
+                campo.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
+                doc.body.appendChild(campo);
+                campo.select();
+                let ok = false;
+                try {{ ok = doc.execCommand('copy'); }} catch (e) {{}}
+                doc.body.removeChild(campo);
+                return ok;
+            }}
+
+            function sinalizarCopiado(botao) {{
+                botao.classList.add('copiado');
+                anunciar('Resposta copiada');
+                if (botao.__prfTimer) win.clearTimeout(botao.__prfTimer);
+                botao.__prfTimer = win.setTimeout(function () {{
+                    botao.classList.remove('copiado');
+                }}, 1800);
+            }}
+
+            function ligarCopia(botao) {{
+                if (botao.__prfExec === execucao) return;
+                if (botao.__prfFn) botao.removeEventListener('click', botao.__prfFn, true);
+                botao.__prfExec = execucao;
+                botao.__prfFn = function (ev) {{
+                    const texto = textoDaResposta(botao);
+                    if (!texto) return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    const nav = win.navigator;
+                    const gravar = nav.clipboard && nav.clipboard.writeText
+                        ? nav.clipboard.writeText(texto)
+                        : Promise.reject();
+                    gravar.then(function () {{ sinalizarCopiado(botao); }})
+                          .catch(function () {{ if (copiaAlternativa(texto)) sinalizarCopiado(botao); }});
+                }};
+                botao.addEventListener('click', botao.__prfFn, true);
+            }}
+
+            function rotular(pagina) {{
+                pagina.querySelectorAll('[class*="st-key-fb_"]').forEach(function (grupo) {{
+                    grupo.querySelectorAll('button').forEach(function (botao, i) {{
+                        const n = i < FEEDBACK_ARIA.length ? i : 0;
+                        botao.setAttribute('aria-label', FEEDBACK_ARIA[n]);
+                        botao.setAttribute('title', FEEDBACK_DICA[n]);
+                    }});
+                }});
+
+                pagina.querySelectorAll('[data-testid="stPopover"] button').forEach(function (botao) {{
+                    botao.setAttribute('aria-label', 'Copiar resposta');
+                    botao.setAttribute('title', 'Copiar resposta');
+                    const icones = botao.querySelectorAll('[data-testid="stIconMaterial"]');
+                    if (icones.length > 1) icones[icones.length - 1].classList.add('prf-seta');
+                    ligarCopia(botao);
+                }});
+
+                pagina.querySelectorAll('[class*="st-key-regen_"] button').forEach(function (botao) {{
+                    botao.setAttribute('aria-label', 'Refazer resposta');
+                    botao.setAttribute('title', 'Gerar a resposta novamente');
+                }});
+            }}
+
+            function aplicar() {{
+                const pagina = doc.querySelector('.st-key-chat_page');
+                if (!pagina) {{
+                    if (tentativas++ < 30) win.setTimeout(aplicar, 100);
+                    return;
+                }}
+                pagina.setAttribute('role', 'region');
+                pagina.setAttribute('aria-label', 'Assistente virtual de acidentes da PRF-ES');
+
+                const area = doc.querySelector('.st-key-area_chat');
+                if (area) {{
+                    area.setAttribute('role', 'log');
+                    area.setAttribute('aria-label', 'Histórico da conversa');
+                    area.setAttribute('aria-relevant', 'additions');
+                    area.setAttribute('tabindex', '0');
+                }}
+
+                const campo = pagina.querySelector('[data-testid="stChatInput"] textarea');
+                if (campo) campo.setAttribute('aria-label', 'Digite sua pergunta sobre acidentes');
+
+                const enviar = pagina.querySelector('[data-testid="stChatInput"] button');
+                if (enviar) enviar.setAttribute('aria-label', 'Enviar pergunta');
+
+                const legenda = pagina.querySelector('.legenda-chat');
+                if (legenda) legenda.setAttribute('role', 'note');
+
+                if (pagina.__prfA11y) pagina.__prfA11y.disconnect();
+                let agendado = null;
+                const obs = new win.MutationObserver(function () {{
+                    if (agendado) return;
+                    agendado = win.setTimeout(function () {{
+                        agendado = null;
+                        rotular(pagina);
+                    }}, 80);
+                }});
+                obs.observe(pagina, {{ childList: true, subtree: true }});
+                pagina.__prfA11y = obs;
+                rotular(pagina);
+            }}
+
+            aplicar();
+        }})();
+        </script>
+        """,
+        height=0,
+    )
+
+
 def _auto_scroll(n_itens: int):
-    """Autoscroll + ajuste de altura da área de conversa."""
     components.html(
         f"""
         <!-- {time.time_ns()} -->
@@ -1057,7 +1492,15 @@ def _auto_scroll(n_itens: int):
             const doc = win.document;
             const n = {n_itens};
             const respiro = {RESPIRO_INFERIOR};
+            const vao = 24;
             let tentativas = 0;
+
+            try {{
+                const quadro = window.frameElement;
+                quadro.setAttribute('aria-hidden', 'true');
+                quadro.setAttribute('tabindex', '-1');
+                quadro.setAttribute('title', 'Auxiliar de rolagem');
+            }} catch (e) {{}}
 
             function achaArea() {{
                 const msgs = doc.querySelectorAll('[data-testid="stChatMessage"]');
@@ -1078,21 +1521,31 @@ def _auto_scroll(n_itens: int):
 
             function aoFim(area) {{ area.scrollTop = area.scrollHeight; }}
 
+            // Altura correta: viewport-relativo, nunca misturando scrollTop.
             function ajustarAltura(area) {{
                 const pagina = doc.querySelector('.st-key-chat_page');
-                if (!pagina) return;
-                const main = principal();
-                const sc = main ? main.scrollTop : 0;
+                const entrada = pagina
+                    ? pagina.querySelector('[data-testid="stChatInput"]')
+                    : null;
+                if (!pagina || !entrada) return;
+
                 const rArea = area.getBoundingClientRect();
                 const rPag = pagina.getBoundingClientRect();
-                const resto = rPag.bottom - rArea.bottom;
+                const rEnt = entrada.getBoundingClientRect();
+                const resto = (rPag.bottom - rEnt.top) + vao;
                 const bc = doc.querySelector('.block-container');
                 const pb = bc ? (parseFloat(win.getComputedStyle(bc).paddingBottom) || 0) : 0;
-                const topoAbs = rArea.top + sc;
-                const alvo = win.innerHeight - topoAbs - resto - pb - respiro;
-                const h = Math.max(260, Math.round(alvo));
-                area.style.setProperty('height', h + 'px', 'important');
-                area.style.setProperty('max-height', h + 'px', 'important');
+                const disponivel = win.innerHeight - rArea.top;
+                const alvo = disponivel - resto - pb - respiro;
+                const h = Math.max(260, Math.round(alvo)) + 'px';
+
+                let el = area;
+                while (el && el !== pagina && !el.contains(entrada)) {{
+                    el.style.setProperty('height', h, 'important');
+                    el.style.setProperty('min-height', '0', 'important');
+                    el.style.setProperty('max-height', h, 'important');
+                    el = el.parentElement;
+                }}
             }}
 
             function garantirVisivel(area) {{
@@ -1110,10 +1563,8 @@ def _auto_scroll(n_itens: int):
                 }}
 
                 if (area.__prfObs) area.__prfObs.disconnect();
-                if (area.__prfOnScroll)
-                    area.removeEventListener('scroll', area.__prfOnScroll);
-                if (win.__prfOnResize)
-                    win.removeEventListener('resize', win.__prfOnResize);
+                if (area.__prfOnScroll) area.removeEventListener('scroll', area.__prfOnScroll);
+                if (win.__prfOnResize) win.removeEventListener('resize', win.__prfOnResize);
 
                 area.__prfOnScroll = function () {{
                     const dist = area.scrollHeight - area.scrollTop - area.clientHeight;
@@ -1155,10 +1606,7 @@ def _auto_scroll(n_itens: int):
 
 
 def _entrada():
-    """Barra de entrada + legenda. Retorna o texto digitado (ou None)."""
-    texto = st.chat_input(
-        "Pergunte sobre acidentes..."
-    )
+    texto = st.chat_input("Pergunte sobre acidentes...")
     st.markdown(
         '<div class="legenda-chat">As respostas são geradas por IA com base nos '
         "dados da PRF-ES. Confira as informações importantes.</div>",
@@ -1168,113 +1616,127 @@ def _entrada():
 
 
 def _sugestoes():
-    """Cartões de sugestão em grade 2x2."""
     for linha in range(0, len(SUGESTOES), 2):
         cols = st.columns(2)
         for col, i in zip(cols, (linha, linha + 1)):
             if i < len(SUGESTOES):
                 s = SUGESTOES[i]
                 col.button(
-                    s["titulo"],
+                    s["titulo"], 
                     key=f"sug_{i}",
-                    icon=s["icone"],
-                    help=s["pergunta"],
+                    help=s["pergunta"], 
                     use_container_width=True,
-                    on_click=registrar_pergunta,
+                    on_click=registrar_pergunta, 
                     args=(s["pergunta"],),
                 )
 
 
-# --------------------------------------------------------------------------- #
-# Renderização do chat
-# --------------------------------------------------------------------------- #
+# =============================================================================
+# RENDERIZAÇÃO DO CHAT
+# =============================================================================
 with aba_chat:
     with st.container(key="chat_page"):
         c_marca, c_fontes, c_exp, c_nova = st.columns(
-            [4.2, 2.6, 1.6, 2.0], vertical_alignment="center"
+            [4.0, 2.6, 1.7, 2.1], vertical_alignment="center"
         )
+        
         with c_marca:
             st.markdown(
-                f"""
+                """
                 <div class="chat-topo">
-                    <div class="logo">{ICONE_IA_SVG}</div>
                     <div>
-                        <div class="nome">Assistente Viário</div>
-                        <div class="desc">Base de acidentes PRF-ES</div>
+                        <h2 class="nome">Assistente Viário</h2>
+                        <p class="desc">Base de acidentes PRF-ES</p>
                     </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
+            
         with c_fontes:
             st.toggle("Mostrar fontes", key="mostrar_fontes")
+            
         with c_exp:
             st.download_button(
                 "Exportar",
                 data=exportar_conversa(),
                 file_name="conversa_prf_es.txt",
                 mime="text/plain",
-                icon=":material/download:",
                 key="exportar_chat",
                 disabled=not st.session_state.historico,
                 use_container_width=True,
             )
+            
         with c_nova:
             st.button(
-                "Nova conversa",
+                "Nova conversa", 
                 key="nova_conversa",
-                icon=":material/add:",
                 on_click=nova_conversa,
                 disabled=not st.session_state.historico,
                 use_container_width=True,
             )
 
         vazio = not st.session_state.historico and not st.session_state.pendente
+        _acessibilidade()
+
+        vitrine = st.empty()
+        conversa = st.empty()
 
         if vazio:
-            st.markdown(
-                f"""
-                <div class="hero">
-                    <div class="hero-marca">{ICONE_IA_SVG}</div>
-                    <div class="hero-titulo">Como posso ajudar hoje?</div>
-                    <div class="hero-barra"></div>
-                    <div class="hero-sub">
-                        Estatísticas, causas, rodovias e pontos críticos de acidentes
-                        da base da PRF-ES.
+            conversa.empty()
+            with vitrine.container():
+                st.markdown(
+                    """
+                    <div class="hero">
+                        <h3 class="hero-titulo">Como posso ajudar hoje?</h3>
+                        <div class="hero-barra" aria-hidden="true"></div>
+                        <p class="hero-sub">
+                            Estatísticas, causas, rodovias e pontos críticos de acidentes
+                            da base da PRF-ES.
+                        </p>
                     </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            _sugestoes()
-            st.markdown("<div style='height: 16px'></div>", unsafe_allow_html=True)
-            prompt = _entrada()
+                    """,
+                    unsafe_allow_html=True,
+                )
+                _sugestoes()
+                st.markdown(
+                    "<div class='espaco-hero' style='height: 16px'></div>",
+                    unsafe_allow_html=True,
+                )
         else:
+            vitrine.empty()
             n_itens = len(st.session_state.historico) + (
                 1 if st.session_state.pendente else 0
             )
-            with st.container(height=ALTURA_CHAT, border=False, key="area_chat"):
-                _auto_scroll(n_itens)
-                total = len(st.session_state.historico)
-                for idx, msg in enumerate(st.session_state.historico):
-                    renderizar_mensagem(idx, msg, ultimo=(idx == total - 1))
+            
+            with conversa.container():
+                with st.container(height=ALTURA_CHAT, border=False, key="area_chat"):
+                    _auto_scroll(n_itens)
+                    total = len(st.session_state.historico)
+                    
+                    for idx, msg in enumerate(st.session_state.historico):
+                        renderizar_mensagem(idx, msg, ultimo=(idx == total - 1))
 
-                if st.session_state.pendente:
-                    with st.chat_message("assistant", avatar=AVATAR_IA):
-                        st.markdown(
-                            "<span class='msg-marker msg-ia'></span>",
-                            unsafe_allow_html=True,
-                        )
-                        st.markdown(
-                            "<div class='autor'>Assistente PRF-ES</div>",
-                            unsafe_allow_html=True,
-                        )
-                        st.markdown(
-                            "<div class='digitando'>"
-                            "<span></span><span></span><span></span></div>",
-                            unsafe_allow_html=True,
-                        )
-            prompt = _entrada()
+                    if st.session_state.pendente:
+                        with st.chat_message("assistant", avatar=AVATAR_IA):
+                            st.markdown(
+                                "<span class='msg-marker msg-ia'></span>",
+                                unsafe_allow_html=True,
+                            )
+                            st.markdown(
+                                "<div class='autor'>Assistente PRF-ES</div>",
+                                unsafe_allow_html=True,
+                            )
+                            st.markdown(
+                                "<div class='digitando' role='status'>"
+                                "<span class='sr-only'>Assistente está digitando</span>"
+                                "<span class='ponto' aria-hidden='true'></span>"
+                                "<span class='ponto' aria-hidden='true'></span>"
+                                "<span class='ponto' aria-hidden='true'></span></div>",
+                                unsafe_allow_html=True,
+                            )
+
+        prompt = _entrada()
 
     if prompt and prompt.strip() and not st.session_state.pendente:
         registrar_pergunta(prompt.strip())
@@ -1285,9 +1747,6 @@ with aba_chat:
         st.rerun()
 
 
-# --------------------------------------------------------------------------- #
-# Rodapé
-# --------------------------------------------------------------------------- #
 st.markdown(
     "<div style='text-align: center; opacity: 0.6; margin-top: 2rem; "
     "margin-bottom: 8rem; font-size: 0.8rem;'>"
