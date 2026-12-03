@@ -15,10 +15,26 @@ import streamlit.components.v1 as components
 # --------------------------------------------------------------------------- #
 # Configuração de caminhos e página
 # --------------------------------------------------------------------------- #
+def _normalize_backend_url(raw_url: str | None) -> str:
+    """Garante protocolo (http/https) e remove barras/sufixo /chat redundantes."""
+    url = (raw_url or "").strip().rstrip("/")
+    if not url:
+        return "http://localhost:8000"
+    if "://" not in url:
+        host_part = url.split("/", 1)[0]
+        is_local = host_part.startswith(("localhost", "127.0.0.1")) or (
+            ":" in host_part and "." not in host_part.split(":", 1)[0]
+        )
+        url = f"{'http' if is_local else 'https'}://{url}"
+    if url.endswith("/chat"):
+        url = url[:-5].rstrip("/")
+    return url
+
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = BASE_DIR / "data" / "prf_es_clean.csv"
 MODELS_DIR = BASE_DIR / "models"
-BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
+BACKEND_URL = _normalize_backend_url(os.getenv("BACKEND_URL", "http://localhost:8000"))
 CHAT_ENDPOINT = f"{BACKEND_URL}/chat"
 
 st.set_page_config(
@@ -901,10 +917,27 @@ def responder_pendente():
         data = resp.json()
         conteudo = data.get("answer", "Não consegui gerar uma resposta.")
         fontes = data.get("sources", [])
+    except requests.exceptions.Timeout:
+        conteudo = (
+            "O servidor demorou para responder (no plano gratuito do Render ele pode levar "
+            "alguns segundos para acordar). Tente enviar sua pergunta novamente."
+        )
     except requests.exceptions.ConnectionError:
         conteudo = (
-            "**Backend offline.** Inicie com:\n\n"
+            "**Backend offline ou inicializando.** Se estiver rodando localmente, inicie com:\n\n"
             "`python -m uvicorn backend.main:app --port 8000`"
+        )
+    except requests.exceptions.HTTPError as e:
+        detalhe = ""
+        try:
+            detalhe = e.response.json().get("detail", "") if e.response is not None else ""
+        except Exception:
+            detalhe = ""
+        print(f"[ERRO CHAT] URL={CHAT_ENDPOINT} | HTTP={getattr(e.response, 'status_code', '?')} | {detalhe or e}")
+        conteudo = (
+            f"Não foi possível concluir a consulta: {detalhe}"
+            if detalhe
+            else "O servidor retornou um erro temporário. Tente novamente em instantes."
         )
     except Exception as e:
         print(f"[ERRO CHAT] URL={CHAT_ENDPOINT} | Erro={type(e).__name__}: {e}")
