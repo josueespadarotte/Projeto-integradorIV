@@ -1234,37 +1234,11 @@ def search_accidents_semantic(
 
 
 # ---------------------------------------------------------------------------
-# Schemas JSON para Function Calling (compatível com Groq / OpenAI)
+# Schemas JSON compactos para Function Calling (otimizados para baixo consumo de TPM)
 # ---------------------------------------------------------------------------
 FILTERS_JSON_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "description": "Filtros opcionais combináveis para recortar a base de acidentes da PRF-ES.",
-    "properties": {
-        "municipio": {"type": "array", "items": {"type": "string"}, "description": "Municípios do ES (ex.: ['Serra', 'Linhares', 'Cariacica'])."},
-        "br": {"type": "array", "items": {"type": "string"}, "description": "Códigos das rodovias BR sem prefixo (ex.: ['101', '262'])."},
-        "ano": {"type": "array", "items": {"type": "integer"}, "description": "Anos de ocorrência (ex.: [2022, 2023, 2024])."},
-        "mes": {"type": "array", "items": {"type": "integer"}, "description": "Meses de 1 a 12."},
-        "data_inicio": {"type": "string", "description": "Data inicial YYYY-MM-DD."},
-        "data_fim": {"type": "string", "description": "Data final YYYY-MM-DD."},
-        "hora_inicio": {"type": "integer", "description": "Hora inicial (0-23)."},
-        "hora_fim": {"type": "integer", "description": "Hora final (0-23). Suporta intervalos noturnos (ex.: 22 a 5)."},
-        "dia_semana": {"type": "array", "items": {"type": "string"}, "description": "Dias da semana (ex.: ['domingo', 'sexta-feira'])."},
-        "fase_dia": {"type": "array", "items": {"type": "string"}, "description": "Fase do dia: 'Pleno dia', 'Plena Noite', 'Anoitecer', 'Amanhecer'."},
-        "condicao_metereologica": {"type": "array", "items": {"type": "string"}, "description": "Clima: 'Céu Claro', 'Nublado', 'Chuva', 'Garoa/Chuvisco', 'Nevoeiro/Neblina', 'Sol', 'Vento'."},
-        "tipo_pista": {"type": "array", "items": {"type": "string"}, "description": "Tipo de pista: 'Simples', 'Dupla', 'Múltipla'."},
-        "tipo_acidente": {"type": "array", "items": {"type": "string"}, "description": "Tipo de acidente (busca parcial, ex.: ['Colisão frontal'], ['Atropelamento'])."},
-        "causa_acidente": {"type": "array", "items": {"type": "string"}, "description": "Causa do acidente (busca parcial, ex.: ['álcool'], ['velocidade'], ['ultrapassagem'])."},
-        "classificacao_acidente": {"type": "array", "items": {"type": "string"}, "description": "Gravidade: 'Com Vítimas Fatais', 'Com Vítimas Feridas', 'Sem Vítimas'."},
-        "tracado_via": {"type": "array", "items": {"type": "string"}, "description": "Traçado da via (busca parcial, ex.: ['Curva'], ['Reta'], ['Declive'])."},
-        "uso_solo": {"type": "string", "enum": ["Sim", "Não"], "description": "'Sim' para área urbana, 'Não' para área rural."},
-        "sentido_via": {"type": "string", "enum": ["Crescente", "Decrescente"], "description": "Sentido da rodovia."},
-        "delegacia": {"type": "array", "items": {"type": "string"}, "description": "Delegacia PRF (ex.: ['DEL01-ES'])."},
-        "uop": {"type": "array", "items": {"type": "string"}, "description": "Unidade Operacional PRF."},
-        "km_min": {"type": "number", "description": "Quilômetro inicial da rodovia."},
-        "km_max": {"type": "number", "description": "Quilômetro final da rodovia."},
-        "apenas_fatais": {"type": "boolean", "description": "True para apenas acidentes com mortos (>0); False para sem mortos."},
-        "com_feridos": {"type": "boolean", "description": "True para apenas acidentes com feridos (>0); False para sem feridos."},
-    },
+    "description": "Filtros opcionais (chaves descritas no prompt do sistema).",
 }
 
 PANDAS_TOOLS_SCHEMA: list[dict[str, Any]] = [
@@ -1272,11 +1246,7 @@ PANDAS_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "get_summary_stats",
-            "description": (
-                "Calcula estatísticas exatas de acidentes (total, acidentes fatais, taxa de letalidade, "
-                "mortos, feridos graves/leves, pessoas, veículos, médias e classificação) para qualquer "
-                "combinação de filtros."
-            ),
+            "description": "Totais, médias, letalidade e distribuição por gravidade.",
             "parameters": {
                 "type": "object",
                 "properties": {"filters": FILTERS_JSON_SCHEMA},
@@ -1287,21 +1257,17 @@ PANDAS_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "get_ranking",
-            "description": (
-                "Agrupa e ranqueia acidentes por uma dimensão (município, BR, causa, tipo, clima, "
-                "tipo de pista, fase do dia, dia da semana, hora, mês, ano, trecho_km/pontos críticos, etc.) "
-                "ordenando por quantidade de acidentes, mortos, feridos, veículos, pessoas ou taxa de letalidade."
-            ),
+            "description": "Ranking agrupado por dimensão e métrica.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "group_by": {"type": "string", "enum": list(VALID_GROUP_BY), "description": "Dimensão para agrupar."},
-                    "metric": {"type": "string", "enum": list(VALID_METRICS), "description": "Métrica para ranquear (padrão: 'acidentes')."},
-                    "agg": {"type": "string", "enum": list(VALID_AGGS), "description": "Função de agregação para métricas numéricas (padrão: 'count' para acidentes, 'sum' para vítimas/veículos)."},
+                    "group_by": {"type": "string", "description": "Dimensão de agrupamento."},
+                    "metric": {"type": "string", "description": "Métrica (padrão: acidentes)."},
+                    "agg": {"type": "string", "enum": list(VALID_AGGS)},
                     "filters": FILTERS_JSON_SCHEMA,
-                    "top_n": {"type": "integer", "description": "Quantidade de itens no ranking (1 a 50, padrão 10)."},
-                    "ascending": {"type": "boolean", "description": "False para maiores valores (padrão); True para menores ('menos acidentes', 'mais seguro')."},
-                    "min_acidentes": {"type": "integer", "description": "Mínimo de acidentes por grupo (útil em rankings de taxa_letalidade)."},
+                    "top_n": {"type": "integer", "description": "Limite (1-50, padrão 10)."},
+                    "ascending": {"type": "boolean", "description": "True para menores valores."},
+                    "min_acidentes": {"type": "integer", "description": "Mínimo por grupo (para taxas)."},
                 },
                 "required": ["group_by"],
             },
@@ -1311,16 +1277,13 @@ PANDAS_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "get_time_series",
-            "description": (
-                "Calcula série temporal ordenada cronologicamente (por ano, mês, ano_mes, dia_semana ou hora) "
-                "com variação absoluta e percentual entre períodos, identificando tendências, picos e vales."
-            ),
+            "description": "Série temporal ordenada com variação percentual, pico e vale.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "granularity": {"type": "string", "enum": list(VALID_GRANULARITIES), "description": "Granularidade temporal."},
-                    "metric": {"type": "string", "enum": list(VALID_METRICS), "description": "Métrica analisada ao longo do tempo (padrão: 'acidentes')."},
-                    "agg": {"type": "string", "enum": list(VALID_AGGS), "description": "Agregação para métricas numéricas."},
+                    "granularity": {"type": "string", "enum": list(VALID_GRANULARITIES)},
+                    "metric": {"type": "string", "description": "Métrica (padrão: acidentes)."},
+                    "agg": {"type": "string", "enum": list(VALID_AGGS)},
                     "filters": FILTERS_JSON_SCHEMA,
                 },
                 "required": ["granularity"],
@@ -1331,17 +1294,13 @@ PANDAS_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "compare_groups",
-            "description": (
-                "Compara diretamente dois grupos de uma mesma dimensão (ex.: ano 2023 vs 2024, "
-                "BR 101 vs 262, pista Simples vs Dupla, Chuva vs Céu Claro, Serra vs Linhares), "
-                "retornando totais, letalidade e diferença absoluta e percentual."
-            ),
+            "description": "Compara dois grupos A vs B em uma dimensão com diferenças.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "dimension": {"type": "string", "enum": list(VALID_COMPARE_DIMENSIONS), "description": "Dimensão comparada."},
-                    "group_a": {"type": "string", "description": "Primeiro grupo (A)."},
-                    "group_b": {"type": "string", "description": "Segundo grupo (B)."},
+                    "dimension": {"type": "string", "description": "Dimensão comparada."},
+                    "group_a": {"type": "string", "description": "Grupo A."},
+                    "group_b": {"type": "string", "description": "Grupo B."},
                     "filters": FILTERS_JSON_SCHEMA,
                 },
                 "required": ["dimension", "group_a", "group_b"],
@@ -1352,20 +1311,17 @@ PANDAS_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "get_cross_tab",
-            "description": (
-                "Cruza duas dimensões simultaneamente em tabela dinâmica (ex.: condição climática x gravidade, "
-                "tipo de pista x tipo de acidente, BR x fase do dia), com opção de percentuais por linha, coluna ou total."
-            ),
+            "description": "Tabela cruzada entre duas dimensões.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "row_dim": {"type": "string", "enum": list(VALID_GROUP_BY), "description": "Dimensão das linhas."},
-                    "col_dim": {"type": "string", "enum": list(VALID_GROUP_BY), "description": "Dimensão das colunas."},
-                    "metric": {"type": "string", "enum": list(VALID_METRICS), "description": "Métrica nas células (padrão: 'acidentes')."},
-                    "normalize": {"type": "string", "enum": ["row", "col", "all"], "description": "Opcional: normaliza valores em percentual por linha ('row'), coluna ('col') ou total ('all')."},
+                    "row_dim": {"type": "string", "description": "Dimensão das linhas."},
+                    "col_dim": {"type": "string", "description": "Dimensão das colunas."},
+                    "metric": {"type": "string", "description": "Métrica (padrão: acidentes)."},
+                    "normalize": {"type": "string", "enum": ["row", "col", "all"]},
                     "filters": FILTERS_JSON_SCHEMA,
-                    "top_rows": {"type": "integer", "description": "Máximo de linhas exibidas (padrão 10)."},
-                    "top_cols": {"type": "integer", "description": "Máximo de colunas exibidas (padrão 10)."},
+                    "top_rows": {"type": "integer"},
+                    "top_cols": {"type": "integer"},
                 },
                 "required": ["row_dim", "col_dim"],
             },
@@ -1375,17 +1331,14 @@ PANDAS_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "get_extreme_records",
-            "description": (
-                "Retorna os registros individuais mais extremos de acidentes (ex.: acidente com mais mortos, "
-                "com mais veículos envolvidos, com mais feridos, ou os mais recentes/antigos)."
-            ),
+            "description": "Registros individuais extremos (mais mortos, veículos, recentes etc.).",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "sort_by": {"type": "string", "enum": list(VALID_SORT_BY), "description": "Campo de ordenação (padrão: 'mortos')."},
+                    "sort_by": {"type": "string", "enum": list(VALID_SORT_BY)},
                     "filters": FILTERS_JSON_SCHEMA,
-                    "top_n": {"type": "integer", "description": "Quantidade de registros retornados (1 a 20, padrão 5)."},
-                    "ascending": {"type": "boolean", "description": "False para maiores/mais recentes (padrão); True para menores/mais antigos."},
+                    "top_n": {"type": "integer", "description": "1-20, padrão 5."},
+                    "ascending": {"type": "boolean"},
                 },
             },
         },
@@ -1394,17 +1347,13 @@ PANDAS_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "list_valid_values",
-            "description": (
-                "Lista os valores reais existentes em uma coluna categórica da base (ordenados por frequência), "
-                "opcionalmente filtrados por termo de busca. Use para descobrir grafias exatas de causas, "
-                "tipos de acidente, municípios ou traçados da via."
-            ),
+            "description": "Lista valores reais de uma coluna categórica ordenados por frequência.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "column": {"type": "string", "enum": list(VALID_LIST_COLUMNS), "description": "Nome da coluna."},
-                    "search": {"type": "string", "description": "Termo parcial opcional para buscar nos valores."},
-                    "limit": {"type": "integer", "description": "Máximo de valores retornados (padrão 25)."},
+                    "column": {"type": "string", "description": "Nome da coluna."},
+                    "search": {"type": "string", "description": "Busca parcial opcional."},
+                    "limit": {"type": "integer"},
                 },
                 "required": ["column"],
             },
@@ -1416,16 +1365,12 @@ SEMANTIC_TOOL_SCHEMA: dict[str, Any] = {
     "type": "function",
     "function": {
         "name": "search_accidents_semantic",
-        "description": (
-            "Realiza busca semântica vetorial (FAISS) para recuperar relatos/exemplos específicos de "
-            "acidentes da base quando a pergunta for aberta ou descritiva (ex.: 'relate casos de ...'). "
-            "Para contagens, rankings, comparações ou séries temporais, prefira as ferramentas estatísticas."
-        ),
+        "description": "Busca semântica FAISS para relatos abertos de acidentes.",
         "parameters": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": "Texto descritivo da consulta incluindo município, BR ou ano se houver."},
-                "top_k": {"type": "integer", "description": "Quantidade de trechos a recuperar (1 a 10, padrão 5)."},
+                "query": {"type": "string", "description": "Consulta descritiva."},
+                "top_k": {"type": "integer", "description": "1-10, padrão 5."},
             },
             "required": ["query"],
         },

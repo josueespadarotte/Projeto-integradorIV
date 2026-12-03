@@ -12,6 +12,10 @@ services:
         sync: false
       - key: GROQ_MODEL
         value: openai/gpt-oss-120b
+      - key: GROQ_FALLBACK_MODEL
+        value: llama-3.3-70b-versatile
+      - key: GROQ_MAX_TOKENS
+        value: "1024"
       - key: GROQ_TIMEOUT_SECONDS
         value: "30"
       - key: RAG_PRELOAD

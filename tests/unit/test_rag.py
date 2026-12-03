@@ -283,10 +283,13 @@ def test_answer_function_calling_executa_tool_pandas_real_sobre_csv_sintetico(
     assert res["fontes"] == ["prf_es_clean.csv (estatísticas agregadas - get_summary_stats)"]
     # Valida que o resultado real em Pandas foi enviado de volta ao LLM
     second_call_messages = mock_groq_client.chat.completions.create.call_args_list[1].kwargs["messages"]
+    import json
+
     tool_msg = second_call_messages[-1]
     assert tool_msg["role"] == "tool"
-    assert '"total_acidentes": 4' in tool_msg["content"]
-    assert '"mortos": 3' in tool_msg["content"]
+    payload = json.loads(tool_msg["content"])
+    assert payload["total_acidentes"] == 4
+    assert payload["totais"]["mortos"] == 3
 
 
 def test_answer_faz_fallback_classico_quando_tool_call_error(monkeypatch, mock_rag_env):

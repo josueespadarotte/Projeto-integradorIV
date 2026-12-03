@@ -253,3 +253,22 @@ def test_generate_with_tools_bad_request_lanca_tool_call_error(mock_groq_client)
             tool_executor=MagicMock(),
             system_prompt="Sistema.",
         )
+
+
+def test_rate_limit_usa_fallback_model_quando_configurado(mock_groq_client, monkeypatch):
+    sleep_mock = MagicMock()
+    monkeypatch.setattr(llm.time, "sleep", sleep_mock)
+    monkeypatch.setenv("GROQ_FALLBACK_MODEL", "llama-3.3-70b-versatile")
+
+    sucesso = _make_completion("Resposta via fallback.", tool_calls=None)
+    mock_groq_client.chat.completions.create.side_effect = [
+        _make_rate_limit_error(),
+        sucesso,
+    ]
+
+    result = llm.generate_response("Qual o total?", model="openai/gpt-oss-120b", max_retries=1)
+
+    assert result == "Resposta via fallback."
+    assert mock_groq_client.chat.completions.create.call_count == 2
+    assert mock_groq_client.chat.completions.create.call_args_list[0].kwargs["model"] == "openai/gpt-oss-120b"
+    assert mock_groq_client.chat.completions.create.call_args_list[1].kwargs["model"] == "llama-3.3-70b-versatile"

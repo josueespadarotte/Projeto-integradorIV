@@ -21,8 +21,9 @@ load_dotenv()
 
 # Configuração
 DEFAULT_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "").strip()
 DEFAULT_TEMPERATURE = 0.0
-DEFAULT_MAX_TOKENS = 2048
+DEFAULT_MAX_TOKENS = int(os.getenv("GROQ_MAX_TOKENS", "1024"))
 REQUEST_TIMEOUT = float(os.getenv("GROQ_TIMEOUT_SECONDS", "30.0"))
 
 _client: Groq | None = None
@@ -55,13 +56,51 @@ def _call_chat_completion(
             return completion
 
         except RateLimitError as e:
+            fallback = os.getenv("GROQ_FALLBACK_MODEL", FALLBACK_MODEL).strip()
+            current_model = kwargs.get("model")
             if attempt < max_retries - 1:
-                wait_time = (attempt + 1) * 2
+                retry_after = None
+                resp = getattr(e, "response", None)
+                headers = getattr(resp, "headers", None)
+                if headers and headers.get("retry-after"):
+                    try:
+                        retry_after = float(headers["retry-after"])
+                    except (TypeError, ValueError):
+                        retry_after = None
+
+                # Se a janela de espera da Groq for grande (>15s) e houver modelo reserva, troca imediatamente
+                if retry_after is not None and retry_after > 15 and fallback and current_model != fallback:
+                    logger.warning(
+                        "Rate limit alto (%.1fs) em '%s'. Alternando para modelo fallback '%s'.",
+                        retry_after,
+                        current_model,
+                        fallback,
+                    )
+                    kwargs["model"] = fallback
+                    continue
+
+                wait_time = (
+                    min(retry_after, 10.0)
+                    if retry_after is not None and retry_after > 0
+                    else (attempt + 1) * 2
+                )
                 logger.warning(
-                    "Rate limit atingido no Groq. Tentando novamente em %d segundos...",
+                    "Rate limit atingido no Groq. Tentando novamente em %s segundos...",
                     wait_time,
                 )
                 time.sleep(wait_time)
+            elif fallback and current_model != fallback:
+                logger.warning(
+                    "Rate limit esgotado em '%s'. Tentando última chamada com modelo fallback '%s'.",
+                    current_model,
+                    fallback,
+                )
+                fallback_kwargs = {**kwargs, "model": fallback}
+                try:
+                    return client.chat.completions.create(**fallback_kwargs)
+                except RateLimitError as fallback_err:
+                    logger.error("Fallback '%s' também atingiu rate limit.", fallback)
+                    raise RuntimeError("Muitas requisições à API. Tente novamente mais tarde.") from fallback_err
             else:
                 logger.error("Falha após %d tentativas devido a rate limit.", max_retries)
                 raise RuntimeError("Muitas requisições à API. Tente novamente mais tarde.") from e
@@ -155,7 +194,7 @@ def generate_with_tools(
     temperature: float = DEFAULT_TEMPERATURE,
     max_tokens: int = DEFAULT_MAX_TOKENS,
     max_retries: int = 3,
-    max_iterations: int = 6,
+    max_iterations: int = 4,
 ) -> dict[str, Any]:
     """Executa o loop de Function Calling (Groq) acionando tools locais até sintetizar a resposta."""
     if not question or not question.strip():
@@ -241,7 +280,7 @@ def generate_with_tools(
                     "role": "tool",
                     "tool_call_id": tc.id,
                     "name": fn_name,
-                    "content": json.dumps(result_payload, ensure_ascii=False),
+                    "content": json.dumps(result_payload, ensure_ascii=False, separators=(",", ":")),
                 }
             )
 
