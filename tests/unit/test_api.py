@@ -67,6 +67,6 @@ def test_chat_retorna_500_em_erro_inesperado(api_client):
 
 def test_chat_converte_fontes_none_para_lista_vazia(api_client):
     api_client.responder_mock.return_value = {"resposta": "Sem fontes disponíveis.", "fontes": None}
-    response = api_client.post("/chat", json={"question": "Qual o limite de velocidade?"})
+    response = api_client.post("/chat", json={"question": "Houve acidentes na BR-262 em 2025?"})
     assert response.status_code == 200
     assert response.json() == {"answer": "Sem fontes disponíveis.", "sources": []}

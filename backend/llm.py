@@ -65,8 +65,8 @@ def generate_response(
                     {
                         "role": "system",
                         "content": (
-                            "Você é um assistente especializado em segurança "
-                            "rodoviária e normas de trânsito brasileiras. "
+                            "Você é um assistente especializado na análise de "
+                            "acidentes viários registrados na base de dados da PRF-ES. "
                             "Responda sempre em português do Brasil, de forma "
                             "clara e objetiva, citando as fontes fornecidas."
                         ),

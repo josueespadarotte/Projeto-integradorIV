@@ -23,22 +23,21 @@ def test_norm_remove_acentos_e_espacos():
     assert rag._norm("Vitória - ES") == "vitoria - es"
 
 
-def test_load_accidents_e_norms_com_arquivos_temporarios(sample_csv_path: Path, sample_norms_dir: Path):
+def test_load_accidents_com_arquivo_temporario(monkeypatch, sample_csv_path: Path):
     accidents = rag._load_accidents(sample_csv_path)
-    norms = rag._load_norms(sample_norms_dir)
 
     assert len(accidents) == 6
     assert accidents[0]["municipio"] == "serra"
     assert accidents[0]["ano"] == "2022"
     assert accidents[0]["br"] == "101"
     assert accidents[0]["fonte"] == "prf_es_clean.csv#linha_1"
-    assert len(norms) == 2
-    assert {n["fonte"] for n in norms} == {"ctb_alcool.txt", "ctb_velocidade.txt"}
+
+    monkeypatch.setattr(rag, "CSV_ACCIDENTS", sample_csv_path)
+    assert len(rag.load_documents()) == 6
 
 
 def test_load_arquivos_inexistentes_retorna_lista_vazia(tmp_path: Path):
     assert rag._load_accidents(tmp_path / "inexistente.csv") == []
-    assert rag._load_norms(tmp_path / "sem_normas") == []
 
 
 def test_chunk_documents_preserva_metadados():
@@ -88,7 +87,6 @@ def test_build_e_load_index_from_cache_com_mock_embeddings(
     cache_dir = tmp_path / "rag_cache"
     monkeypatch.setattr(rag, "CACHE_DIR", cache_dir)
     monkeypatch.setattr(rag, "CSV_ACCIDENTS", sample_csv_path)
-    monkeypatch.setattr(rag, "NORMS_DIR", tmp_path / "sem_normas")
 
     chunks = rag.chunk_documents(rag.load_documents())
     built_chunks, built_index = rag._build_index(chunks, mock_sentence_transformer)
@@ -137,7 +135,6 @@ def test_get_pipeline_lanca_erro_quando_sem_documentos(monkeypatch, tmp_path: Pa
     monkeypatch.setattr(rag, "_load_model", lambda: mock_sentence_transformer)
     monkeypatch.setattr(rag, "_load_index_from_cache", lambda: None)
     monkeypatch.setattr(rag, "CSV_ACCIDENTS", tmp_path / "ausente.csv")
-    monkeypatch.setattr(rag, "NORMS_DIR", tmp_path / "sem_normas")
 
     with pytest.raises(RuntimeError, match="Nenhum chunk foi gerado"):
         rag._get_pipeline()
@@ -195,8 +192,8 @@ def test_search_chunks_sem_filtro_usa_top_k_e_ignora_indice_menos_um(monkeypatch
         np.array([[0, -1]], dtype="int64"),
     )
     chunks = [
-        {"texto": "Acidente na rodovia", "fonte": "doc1#chunk_0"},
-        {"texto": "Norma de trânsito", "fonte": "doc2#chunk_0"},
+        {"texto": "Acidente com colisão traseira na rodovia", "fonte": "doc1#chunk_0"},
+        {"texto": "Acidente com capotamento na rodovia", "fonte": "doc2#chunk_0"},
     ]
     monkeypatch.setattr(
         rag,
@@ -204,7 +201,7 @@ def test_search_chunks_sem_filtro_usa_top_k_e_ignora_indice_menos_um(monkeypatch
         {"model": mock_rag_env["model"], "chunks": chunks, "index": mock_index},
     )
 
-    results = rag.search_chunks("normas de trânsito sobre álcool", top_k=2)
+    results = rag.search_chunks("acidentes causados por ingestão de álcool", top_k=2)
 
     assert len(results) == 1
     assert results[0]["fonte"] == "doc1#chunk_0"
@@ -237,11 +234,11 @@ def test_answer_rota_ranking_envia_ranking_ao_llm_mockado(mock_rag_env):
 
 def test_answer_rota_semantica_usa_faiss_mockado_e_deduplica_fontes(monkeypatch, mock_rag_env):
     chunks_duplicados = [
-        {"texto": "Art. 61 do CTB limite de velocidade", "fonte": "ctb_velocidade.txt#chunk_0"},
-        {"texto": "Art. 61 continuação", "fonte": "ctb_velocidade.txt#chunk_0"},
+        {"texto": "Acidente com capotamento por ingestão de álcool", "fonte": "prf_es_clean.csv#linha_4#chunk_0"},
+        {"texto": "Acidente com capotamento continuação", "fonte": "prf_es_clean.csv#linha_4#chunk_0"},
     ]
     monkeypatch.setattr(rag, "search_chunks", lambda q, top_k=rag.TOP_K: chunks_duplicados)
 
-    res = rag.answer("O que diz o CTB sobre velocidade em pista dupla?")
-    assert res["fontes"] == ["ctb_velocidade.txt#chunk_0"]
-    assert "Art. 61 do CTB" in mock_rag_env["llm_state"]["prompts"][0]
+    res = rag.answer("Houve registros de capotamento causados por álcool?")
+    assert res["fontes"] == ["prf_es_clean.csv#linha_4#chunk_0"]
+    assert "Acidente com capotamento por ingestão de álcool" in mock_rag_env["llm_state"]["prompts"][0]

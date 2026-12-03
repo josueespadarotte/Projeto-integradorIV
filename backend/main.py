@@ -28,7 +28,7 @@ class ChatRequest(BaseModel):
         ...,
         min_length=1,
         max_length=500,
-        description="Pergunta em linguagem natural sobre acidentes rodoviários ou normas de trânsito.",
+        description="Pergunta em linguagem natural sobre os acidentes viários registrados na base de dados.",
         examples=["Quantos acidentes fatais ocorreram no Espírito Santo em 2023?"],
     )
 
@@ -73,7 +73,7 @@ app = FastAPI(
     description=(
         "Backend do assistente conversacional baseado em RAG + Groq. "
         "Recebe perguntas em linguagem natural e responde com base nos dados "
-        "de acidentes e normas de trânsito selecionados pelo grupo."
+        "de acidentes viários da PRF-ES."
     ),
     version="0.1.0",
     lifespan=lifespan,

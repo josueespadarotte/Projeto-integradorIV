@@ -36,7 +36,7 @@ O projeto reúne funcionalidades de análise de dados e prevê a evolução para
 - **Análise estatística**: Exploração de características dos acidentes e comparação entre grupos de dados.
 - **Filtros de consulta**: Segmentação das análises por critérios disponíveis na aplicação, como município, rodovia, clima, tipo de pista e horário.
 - **Predição de risco** : Área destinada à análise de risco por meio de modelos de aprendizado de máquina.
-- **Assistente de IA**: Funcionalidade planejada para permitir consultas em linguagem natural sobre dados e documentos relacionados à segurança rodoviária.
+- **Assistente de IA**: Funcionalidade para permitir consultas em linguagem natural sobre os dados de acidentes viários registrados na base da PRF-ES.
 
 ## Tecnologias 
 | Tecnologia | Papel no projeto |
@@ -179,7 +179,7 @@ Os testes unitários utilizam fixtures centralizadas em `conftest.py`:
   - `mock_groq_client` e `mock_llm_generate`: simulam `client.chat.completions.create(...)` (incluindo `usage` de tokens e erros `RateLimitError`, `AuthenticationError` e `APIConnectionError`) sem abrir rede nem gastar créditos.
   - `FakeSentenceTransformer` (`mock_sentence_transformer`): gera embeddings L2-normalizados determinísticos em memória (32 dimensões), sem baixar ou carregar o modelo neural de ~400 MB.
   - `FakeFaissIndex` e `MagicMock`: substituem o índice FAISS de 30 MB em disco por um índice leve em memória com a mesma interface (`ntotal`, `add`, `search`).
-  - `sample_accidents_df` / `sample_csv_path` / `sample_norms_dir`: base sintética pequena e determinística em `tmp_path`.
+  - `sample_accidents_df` / `sample_csv_path`: base sintética pequena e determinística em `tmp_path`.
   - `api_client`: `TestClient(app)` executado em context manager (`lifespan` ativo) com `_get_pipeline` e `responder` mockados.
 
 ### Como executar os testes

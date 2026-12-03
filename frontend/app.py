@@ -1124,7 +1124,7 @@ def _auto_scroll(n_itens: int):
 def _entrada():
     """Barra de entrada + legenda. Retorna o texto digitado (ou None)."""
     texto = st.chat_input(
-        "Pergunte sobre acidentes, causas, rodovias ou normas de trânsito"
+        "Pergunte sobre acidentes..."
     )
     st.markdown(
         '<div class="legenda-chat">As respostas são geradas por IA com base nos '
@@ -1206,7 +1206,7 @@ with aba_chat:
                     <div class="hero-titulo">Como posso ajudar hoje?</div>
                     <div class="hero-barra"></div>
                     <div class="hero-sub">
-                        Estatísticas, causas, pontos críticos e normas de trânsito
+                        Estatísticas, causas, rodovias e pontos críticos de acidentes
                         da base da PRF-ES.
                     </div>
                 </div>

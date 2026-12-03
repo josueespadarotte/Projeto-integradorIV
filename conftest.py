@@ -284,24 +284,6 @@ def sample_csv_path(tmp_path: Path, sample_accidents_df: pd.DataFrame) -> Path:
     return csv_file
 
 
-@pytest.fixture
-def sample_norms_dir(tmp_path: Path) -> Path:
-    """Cria diretório temporário com textos simulados de normas de trânsito."""
-    norms_dir = tmp_path / "normas"
-    norms_dir.mkdir(parents=True, exist_ok=True)
-    (norms_dir / "ctb_velocidade.txt").write_text(
-        "Art. 61 do CTB: Em rodovias de pista dupla sem sinalização, a velocidade máxima "
-        "é de 110 km/h para automóveis e 90 km/h para os demais veículos.",
-        encoding="utf-8",
-    )
-    (norms_dir / "ctb_alcool.txt").write_text(
-        "Art. 165 do CTB: Dirigir sob a influência de álcool é infração gravíssima "
-        "sujeita a multa e suspensão do direito de dirigir.",
-        encoding="utf-8",
-    )
-    return norms_dir
-
-
 # ---------------------------------------------------------------------------
 # Fixtures de Mocks para Componentes de IA
 # ---------------------------------------------------------------------------
@@ -353,13 +335,11 @@ def mock_llm_generate(monkeypatch) -> dict[str, Any]:
 def mock_rag_env(
     monkeypatch,
     sample_csv_path: Path,
-    sample_norms_dir: Path,
     mock_sentence_transformer: FakeSentenceTransformer,
     mock_llm_generate: dict[str, Any],
 ) -> dict[str, Any]:
     """Configura um ambiente RAG completo e 100% isolado (CSV sintético, FakeEmbeddings, FakeFAISS, MockLLM)."""
     monkeypatch.setattr(rag, "CSV_ACCIDENTS", sample_csv_path)
-    monkeypatch.setattr(rag, "NORMS_DIR", sample_norms_dir)
 
     docs = rag.load_documents()
     chunks = rag.chunk_documents(docs)
