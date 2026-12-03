@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import httpx
 import pytest
-from groq import APIConnectionError, AuthenticationError, RateLimitError
+from groq import APIConnectionError, AuthenticationError, BadRequestError, RateLimitError
 
 from backend import llm
 
@@ -142,3 +142,114 @@ def test_generate_response_erro_generico(mock_groq_client):
 
     with pytest.raises(RuntimeError, match="Falha ao consultar o modelo"):
         llm.generate_response("Qual o total?")
+
+
+def _make_bad_request_error() -> BadRequestError:
+    request = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+    response = httpx.Response(400, request=request)
+    return BadRequestError("tool_use_failed", response=response, body=None)
+
+
+def _make_tool_call(call_id: str, name: str, arguments: str) -> MagicMock:
+    tc = MagicMock()
+    tc.id = call_id
+    tc.type = "function"
+    tc.function = MagicMock()
+    tc.function.name = name
+    tc.function.arguments = arguments
+    return tc
+
+
+def _make_completion(content: str | None = "", tool_calls: list[MagicMock] | None = None) -> MagicMock:
+    msg = MagicMock()
+    msg.content = content
+    msg.tool_calls = tool_calls
+    choice = MagicMock()
+    choice.message = msg
+    usage = MagicMock()
+    usage.prompt_tokens = 100
+    usage.completion_tokens = 25
+    usage.total_tokens = 125
+    comp = MagicMock()
+    comp.choices = [choice]
+    comp.usage = usage
+    return comp
+
+
+def test_generate_with_tools_executa_tool_e_retorna_resposta_final(mock_groq_client):
+    tc = _make_tool_call("call_1", "get_summary_stats", '{"filters": {"br": ["101"]}}')
+    mock_groq_client.chat.completions.create.side_effect = [
+        _make_completion("", tool_calls=[tc]),
+        _make_completion("Foram registrados 4 acidentes na BR-101.", tool_calls=None),
+    ]
+
+    executor = MagicMock(
+        return_value=({"total_acidentes": 4}, ["prf_es_clean.csv (get_summary_stats)"])
+    )
+    res = llm.generate_with_tools(
+        question="Quantos acidentes na BR-101?",
+        tools=[{"type": "function", "function": {"name": "get_summary_stats"}}],
+        tool_executor=executor,
+        system_prompt="Sistema de teste.",
+    )
+
+    assert res["answer"] == "Foram registrados 4 acidentes na BR-101."
+    assert res["sources"] == ["prf_es_clean.csv (get_summary_stats)"]
+    assert len(res["tool_calls"]) == 1
+    executor.assert_called_once_with("get_summary_stats", {"filters": {"br": ["101"]}})
+    assert mock_groq_client.chat.completions.create.call_count == 2
+
+
+def test_generate_with_tools_trata_json_invalido_sem_falhar(mock_groq_client):
+    tc = _make_tool_call("call_bad", "get_ranking", "{json invalido")
+    mock_groq_client.chat.completions.create.side_effect = [
+        _make_completion("", tool_calls=[tc]),
+        _make_completion("Não foi possível consultar.", tool_calls=None),
+    ]
+    executor = MagicMock()
+
+    res = llm.generate_with_tools(
+        question="Ranking?",
+        tools=[],
+        tool_executor=executor,
+        system_prompt="Sistema.",
+    )
+
+    assert res["answer"] == "Não foi possível consultar."
+    executor.assert_not_called()
+    second_call_messages = mock_groq_client.chat.completions.create.call_args_list[1].kwargs["messages"]
+    assert second_call_messages[-1]["role"] == "tool"
+    assert "Argumentos JSON inválidos" in second_call_messages[-1]["content"]
+
+
+def test_generate_with_tools_respeita_max_iterations_e_sintetiza_final(mock_groq_client):
+    tc = _make_tool_call("call_loop", "get_summary_stats", "{}")
+    mock_groq_client.chat.completions.create.side_effect = [
+        _make_completion("", tool_calls=[tc]),
+        _make_completion("Síntese final após limite.", tool_calls=None),
+    ]
+    executor = MagicMock(return_value=({"total_acidentes": 6}, ["fonte_1"]))
+
+    res = llm.generate_with_tools(
+        question="Resumo geral",
+        tools=[{"type": "function", "function": {"name": "get_summary_stats"}}],
+        tool_executor=executor,
+        system_prompt="Sistema.",
+        max_iterations=1,
+    )
+
+    assert res["answer"] == "Síntese final após limite."
+    assert res["sources"] == ["fonte_1"]
+    assert mock_groq_client.chat.completions.create.call_args_list[1].kwargs["tool_choice"] == "none"
+
+
+def test_generate_with_tools_bad_request_lanca_tool_call_error(mock_groq_client):
+    mock_groq_client.chat.completions.create.side_effect = _make_bad_request_error()
+
+    with pytest.raises(llm.ToolCallError, match="Function Calling"):
+        llm.generate_with_tools(
+            question="Quantos acidentes?",
+            tools=[],
+            tool_executor=MagicMock(),
+            system_prompt="Sistema.",
+        )

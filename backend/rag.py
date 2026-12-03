@@ -2,15 +2,18 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import unicodedata
 import threading  
 from pathlib import Path
 from typing import Any
 if __package__:
-    from .llm import generate_response
+    from .llm import ToolCallError, generate_response, generate_with_tools
+    from .tools import ALL_TOOLS_SCHEMA, execute_tool
 else:
-    from llm import generate_response
+    from llm import ToolCallError, generate_response, generate_with_tools
+    from tools import ALL_TOOLS_SCHEMA, execute_tool
 import faiss
 import pandas as pd
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -32,6 +35,24 @@ TOP_K = 5
 EMBEDDING_MODEL = "tardellirs/brazembed-pt-br-retrieval"
 
 META_KEYS = ("municipio", "ano", "br")
+USE_TOOL_CALLING: bool | None = None  # None => lê variável de ambiente RAG_USE_TOOLS (padrão: true)
+
+TOOLS_SYSTEM_PROMPT = """Você é um assistente especializado na análise de acidentes viários registrados na base de dados da PRF no Espírito Santo (PRF-ES).
+
+Regras obrigatórias:
+1. Responda EXCLUSIVAMENTE com base nos dados retornados pelas ferramentas. Nunca invente números nem utilize conhecimento externo.
+2. Esta aplicação serve apenas para consultar acidentes viários presentes na base de dados da PRF-ES. Se a pergunta estiver fora desse escopo (por exemplo: normas de trânsito, leis, multas, outros estados ou anos/rodovias sem registro na base), informe claramente que não há informações na base de dados para responder.
+3. Escolha a ferramenta mais adequada para cada pergunta (e encadeie mais de uma se necessário):
+   - get_summary_stats: contagens exatas, totais, médias, taxa de letalidade e distribuição de gravidade com qualquer filtro.
+   - get_ranking: rankings e agrupamentos por município, BR, causa, tipo de acidente, clima, tipo de pista, hora, mês, dia da semana, traçado da via ou trechos críticos (trecho_km), ordenando por acidentes, vítimas, veículos ou taxa_letalidade (maiores ou menores).
+   - get_time_series: evolução temporal e tendências por ano, mês, ano_mes, dia_semana ou hora (observe o período coberto pela base, pois o último ano pode ser parcial).
+   - compare_groups: comparação direta A vs B (ex.: anos, BRs, municípios, tipos de pista ou climas) com diferenças absolutas e percentuais.
+   - get_cross_tab: cruzamento entre duas dimensões simultâneas (ex.: clima x gravidade, tipo de pista x tipo de acidente).
+   - get_extreme_records: registros individuais extremos (mais mortos, mais veículos, mais recentes ou mais antigos).
+   - list_valid_values: descobrir grafias exatas de causas, tipos, municípios ou traçados da via quando houver dúvida ou se uma busca retornar 0 registros.
+   - search_accidents_semantic: busca semântica para perguntas abertas ou relatos de ocorrências específicas.
+4. Use os números retornados EXATAMENTE como estão, sem refazer contas nem tentar adivinhar.
+5. Responda sempre em português do Brasil, de forma direta, clara e objetiva. NÃO mencione nomes de arquivos (como prf_es_clean.csv), identificadores internos (#chunk_, #linha_) nem nomes técnicos de ferramentas no texto da resposta."""
 
 # Pipeline e tabela carregados sob demanda (evita custo no import do main.py).
 _pipeline: dict[str, Any] | None = None
@@ -356,11 +377,14 @@ Pergunta: {question}
 Resposta:"""
 
 
-def answer(question: str) -> dict[str, Any]:
-    question = (question or "").strip()
-    if not question:
-        return {"resposta": "Pergunta vazia.", "fontes": []}
+def _is_tool_calling_enabled() -> bool:
+    if USE_TOOL_CALLING is not None:
+        return bool(USE_TOOL_CALLING)
+    return os.getenv("RAG_USE_TOOLS", "true").lower() in {"1", "true", "yes"}
 
+
+def _answer_fallback(question: str) -> dict[str, Any]:
+    """Pipeline clássico (regex + pandas + FAISS + prompt único), usado como fallback."""
     filters = parse_filters(question)
     q = _norm(question)
     is_count = bool(COUNT_RE.search(q)) and (bool(DOMAIN_RE.search(q)) or any(filters.values()))
@@ -375,10 +399,9 @@ def answer(question: str) -> dict[str, Any]:
         ranking = _ranking_context(question, filters)
         if ranking:
             chunks = [ranking]
-            
+
     if not chunks:
         chunks = search_chunks(question, top_k=TOP_K)
-
 
     response = generate_response(_build_prompt(question, chunks))
 
@@ -387,6 +410,29 @@ def answer(question: str) -> dict[str, Any]:
         if c["fonte"] not in sources:
             sources.append(c["fonte"])
     return {"resposta": response, "fontes": sources}
+
+
+def answer(question: str) -> dict[str, Any]:
+    question = (question or "").strip()
+    if not question:
+        return {"resposta": "Pergunta vazia.", "fontes": []}
+
+    if _is_tool_calling_enabled():
+        try:
+            result = generate_with_tools(
+                question=question,
+                tools=ALL_TOOLS_SCHEMA,
+                tool_executor=execute_tool,
+                system_prompt=TOOLS_SYSTEM_PROMPT,
+            )
+            answer_text = str(result.get("answer", "")).strip()
+            if answer_text:
+                return {"resposta": answer_text, "fontes": list(result.get("sources") or [])}
+            logger.warning("Function Calling retornou resposta vazia; acionando fallback clássico.")
+        except ToolCallError as exc:
+            logger.warning("Falha no Function Calling (%s); acionando fallback clássico.", exc)
+
+    return _answer_fallback(question)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from backend import rag
+from backend import llm, rag
 
 pytestmark = pytest.mark.unit
 
@@ -215,7 +215,8 @@ def test_answer_pergunta_vazia(mock_rag_env):
     assert mock_rag_env["llm_state"]["prompts"] == []
 
 
-def test_answer_rota_contagem_envia_estatisticas_ao_llm_mockado(mock_rag_env):
+def test_answer_rota_contagem_envia_estatisticas_ao_llm_mockado(monkeypatch, mock_rag_env):
+    monkeypatch.setattr(rag, "USE_TOOL_CALLING", False)
     res = rag.answer("Quantos acidentes ocorreram na BR-101?")
     assert res["resposta"] == mock_rag_env["llm_state"]["return_value"]
     assert res["fontes"] == ["prf_es_clean.csv (estatísticas calculadas com pandas)"]
@@ -225,7 +226,8 @@ def test_answer_rota_contagem_envia_estatisticas_ao_llm_mockado(mock_rag_env):
     assert "Total de mortos: 3." in prompt
 
 
-def test_answer_rota_ranking_envia_ranking_ao_llm_mockado(mock_rag_env):
+def test_answer_rota_ranking_envia_ranking_ao_llm_mockado(monkeypatch, mock_rag_env):
+    monkeypatch.setattr(rag, "USE_TOOL_CALLING", False)
     res = rag.answer("Quais são as principais causas mais frequentes de acidentes?")
     assert res["fontes"] == ["prf_es_clean.csv (ranking calculado dinamicamente)"]
     prompt = mock_rag_env["llm_state"]["prompts"][0]
@@ -233,6 +235,7 @@ def test_answer_rota_ranking_envia_ranking_ao_llm_mockado(mock_rag_env):
 
 
 def test_answer_rota_semantica_usa_faiss_mockado_e_deduplica_fontes(monkeypatch, mock_rag_env):
+    monkeypatch.setattr(rag, "USE_TOOL_CALLING", False)
     chunks_duplicados = [
         {"texto": "Acidente com capotamento por ingestão de álcool", "fonte": "prf_es_clean.csv#linha_4#chunk_0"},
         {"texto": "Acidente com capotamento continuação", "fonte": "prf_es_clean.csv#linha_4#chunk_0"},
@@ -242,3 +245,58 @@ def test_answer_rota_semantica_usa_faiss_mockado_e_deduplica_fontes(monkeypatch,
     res = rag.answer("Houve registros de capotamento causados por álcool?")
     assert res["fontes"] == ["prf_es_clean.csv#linha_4#chunk_0"]
     assert "Acidente com capotamento por ingestão de álcool" in mock_rag_env["llm_state"]["prompts"][0]
+
+
+def test_answer_function_calling_executa_tool_pandas_real_sobre_csv_sintetico(
+    monkeypatch,
+    mock_rag_env,
+    mock_groq_client,
+):
+    monkeypatch.setattr(rag, "USE_TOOL_CALLING", True)
+
+    tc = MagicMock()
+    tc.id = "call_stats_1"
+    tc.type = "function"
+    tc.function = MagicMock()
+    tc.function.name = "get_summary_stats"
+    tc.function.arguments = '{"filters": {"br": ["101"]}}'
+
+    first_msg = MagicMock()
+    first_msg.content = ""
+    first_msg.tool_calls = [tc]
+    first_comp = MagicMock()
+    first_comp.choices = [MagicMock(message=first_msg)]
+    first_comp.usage = None
+
+    final_msg = MagicMock()
+    final_msg.content = "Foram registrados 4 acidentes e 3 mortos na BR-101."
+    final_msg.tool_calls = None
+    final_comp = MagicMock()
+    final_comp.choices = [MagicMock(message=final_msg)]
+    final_comp.usage = None
+
+    mock_groq_client.chat.completions.create.side_effect = [first_comp, final_comp]
+
+    res = rag.answer("Quantos acidentes e mortos ocorreram na BR-101?")
+
+    assert res["resposta"] == "Foram registrados 4 acidentes e 3 mortos na BR-101."
+    assert res["fontes"] == ["prf_es_clean.csv (estatísticas agregadas - get_summary_stats)"]
+    # Valida que o resultado real em Pandas foi enviado de volta ao LLM
+    second_call_messages = mock_groq_client.chat.completions.create.call_args_list[1].kwargs["messages"]
+    tool_msg = second_call_messages[-1]
+    assert tool_msg["role"] == "tool"
+    assert '"total_acidentes": 4' in tool_msg["content"]
+    assert '"mortos": 3' in tool_msg["content"]
+
+
+def test_answer_faz_fallback_classico_quando_tool_call_error(monkeypatch, mock_rag_env):
+    monkeypatch.setattr(rag, "USE_TOOL_CALLING", True)
+
+    def _raise_tool_err(*args, **kwargs):
+        raise llm.ToolCallError("tool_use_failed")
+
+    monkeypatch.setattr(rag, "generate_with_tools", _raise_tool_err)
+
+    res = rag.answer("Quantos acidentes ocorreram na BR-101?")
+    assert res["resposta"] == mock_rag_env["llm_state"]["return_value"]
+    assert res["fontes"] == ["prf_es_clean.csv (estatísticas calculadas com pandas)"]

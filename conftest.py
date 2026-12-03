@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import llm, main, rag
+from backend import llm, main, rag, tools
 
 
 # ---------------------------------------------------------------------------
@@ -117,10 +117,14 @@ def reset_backend_singletons():
     """Garante isolamento total resetando caches/singletons globais antes e depois de cada teste."""
     rag._pipeline = None
     rag._df_cache = None
+    rag.USE_TOOL_CALLING = None
+    tools.reset_cache()
     llm._client = None
     yield
     rag._pipeline = None
     rag._df_cache = None
+    rag.USE_TOOL_CALLING = None
+    tools.reset_cache()
     llm._client = None
 
 
